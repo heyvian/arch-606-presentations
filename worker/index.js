@@ -32,7 +32,7 @@ async function sha256(value) {
 }
 
 async function authorize(request, secret, message) {
-  const token = request.headers.get("Authorization")?.match(/^Bearer ([^\s]+)$/)?.[1];
+  const token = request.headers.get("X-Presentation-Code");
   if (!token || token.length > 128) fail(401, message);
   const [given, expected] = await Promise.all([sha256(token), sha256(secret)]);
   if (!constantTimeEqual(given, expected)) fail(401, message);
@@ -304,7 +304,7 @@ export default {
     }
     if (allowedOrigin) {
       response.headers.set("Access-Control-Allow-Origin", origin);
-      response.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Presenter, X-File-Name, X-File-Size");
+      response.headers.set("Access-Control-Allow-Headers", "Content-Type, X-Presentation-Code, X-Presenter, X-File-Name, X-File-Size");
       response.headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, DELETE, OPTIONS");
       response.headers.set("Access-Control-Max-Age", "600");
       response.headers.set("Vary", "Origin");

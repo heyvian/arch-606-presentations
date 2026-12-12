@@ -67,7 +67,7 @@ async function send(path, token, options = {}) {
   const response = await fetch(new URL(path, API_ORIGIN), {
     ...options,
     credentials: "omit",
-    headers: { ...options.headers, Authorization: `Bearer ${token}` },
+    headers: { ...options.headers, "X-Presentation-Code": token },
   });
   if (response.status === 204) return null;
   const data = await response.json().catch(() => null);
@@ -293,7 +293,7 @@ function uploadFile(file, headers, progress) {
     xhr.timeout = 8 * 60 * 1000;
     Object.entries({
       ...headers,
-      Authorization: `Bearer ${classCode}`,
+      "X-Presentation-Code": classCode,
       "Content-Type": "application/octet-stream",
       "X-File-Name": encodeURIComponent(file.name),
       "X-File-Size": file.size,

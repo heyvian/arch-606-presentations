@@ -10,7 +10,7 @@
   <link rel="icon" href="./assets/favicon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
@@ -18,7 +18,7 @@
   <header class="site-header">
     <div class="header-inner">
       <a class="wordmark" href="./" data-view-link="submit" aria-label="ARCH 606 Presentation Desk">
-        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span><strong>ARCH 606</strong><span>Presentation Desk</span></span>
       </a>
       <nav class="navigation" aria-label="Main navigation">
@@ -33,10 +33,16 @@
       <section class="hero" aria-labelledby="submit-title">
         <div class="hero-copy">
           <p class="eyebrow"><span aria-hidden="true"></span> Studio crit</p>
-          <h1 id="submit-title">Submit your<br>presentation.</h1>
+          <h1 id="submit-title">Submit your<br><em>presentation.</em></h1>
           <p>Upload a deck or share a link. Use the same name to replace it before the crit.</p>
         </div>
-        <div class="hero-art"><img src="./assets/studio-masterplan.webp" alt="Studio masterplan with a teal river, orange street grid, and red rail alignment" width="1443" height="587"></div>
+        <div class="hero-art">
+          <div class="atlas-disc" aria-hidden="true"></div>
+          <img src="./assets/studio-masterplan.webp" alt="Studio masterplan with a teal river, orange street grid, and red rail alignment" width="1443" height="587">
+          <span class="map-marker marker-sky" aria-hidden="true"></span>
+          <span class="map-marker marker-food" aria-hidden="true"></span>
+          <span class="map-marker marker-earth" aria-hidden="true"></span>
+        </div>
       </section>
 
       <div class="workspace-grid">
@@ -96,7 +102,7 @@
 
     <div id="queue-view" hidden>
       <header class="queue-header">
-        <div><p class="eyebrow"><span aria-hidden="true"></span> Studio crit</p><h1>Host queue<span class="heading-period">.</span></h1>
+        <div><p class="eyebrow"><span aria-hidden="true"></span> Studio crit</p><h1>Host <em>queue<span class="heading-period">.</span></em></h1>
         <p>Choose a presenter to open their latest submission.</p></div>
         <div class="queue-header-actions" id="queue-header-actions" hidden>
           <button type="button" id="copy-invite" class="button">Copy class link</button>
