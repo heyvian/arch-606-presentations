@@ -21,32 +21,34 @@
         <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span><strong>ARCH 606</strong><span>Presentation Desk</span></span>
       </a>
-      <nav class="navigation" aria-label="Main navigation">
-        <a href="./" data-view-link="submit" aria-current="page">Submit</a>
-        <a href="?view=queue" data-view-link="queue">Host queue</a>
-      </nav>
+      <a class="return-link" id="return-to-submit" href="./" data-view-link="submit" hidden>Class submission</a>
     </div>
   </header>
 
   <main class="page">
     <div id="submit-view">
-      <section class="hero" aria-labelledby="submit-title">
-        <div class="hero-copy">
+      <div class="studio-intro">
+        <section class="hero-copy" aria-labelledby="submit-title">
           <p class="eyebrow"><span aria-hidden="true"></span> Studio crit</p>
           <h1 id="submit-title">Submit your<br><em>presentation.</em></h1>
           <p>Upload a deck or share a link. Use the same name to replace it before the crit.</p>
-        </div>
-        <div class="hero-art">
+        </section>
+        <figure class="hero-art">
           <div class="atlas-disc" aria-hidden="true"></div>
           <img src="./assets/studio-masterplan.webp" alt="Studio masterplan with a teal river, orange street grid, and red rail alignment" width="1443" height="587">
           <span class="map-marker marker-sky" aria-hidden="true"></span>
           <span class="map-marker marker-food" aria-hidden="true"></span>
           <span class="map-marker marker-earth" aria-hidden="true"></span>
-        </div>
-      </section>
+        </figure>
+        <nav class="section-index" aria-label="Presentation desk">
+          <a href="#upload">Submit a presentation</a>
+          <a href="#rehearsal">Test run</a>
+          <a href="?view=queue" data-view-link="queue">Host queue</a>
+        </nav>
+      </div>
 
-      <div class="workspace-grid">
-        <section class="panel submit-panel" aria-labelledby="form-title">
+      <div class="submission-workspace">
+        <section class="panel submit-panel" id="upload" aria-labelledby="form-title">
           <div class="panel-heading">
             <h2 id="form-title">Your submission</h2>
           </div>
@@ -87,7 +89,7 @@
           </form>
         </section>
 
-        <section class="panel rehearsal-panel" aria-labelledby="test-title">
+        <section class="panel rehearsal-panel" id="rehearsal" aria-labelledby="test-title">
           <div class="panel-heading">
             <h2 id="test-title">Test run</h2>
           </div>

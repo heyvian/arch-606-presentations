@@ -48,7 +48,7 @@ let hostCode = invite.get("host") || read("sessionStorage", "host-code");
 if (invite.has("class") || invite.has("host")) {
   write("localStorage", "class-code", classCode);
   write("sessionStorage", "host-code", hostCode);
-  startURL.hash = "";
+  startURL.hash = invite.has("class") ? "upload" : "";
   history.replaceState(null, "", startURL);
 }
 
@@ -83,13 +83,14 @@ function showView() {
   const isQueue = new URLSearchParams(location.search).get("view") === "queue";
   $("queue-view").hidden = !isQueue;
   $("submit-view").hidden = isQueue;
-  document.querySelectorAll(".navigation a[data-view-link]").forEach((anchor) => {
-    if (anchor.dataset.viewLink === (isQueue ? "queue" : "submit")) anchor.setAttribute("aria-current", "page");
-    else anchor.removeAttribute("aria-current");
-  });
+  $("return-to-submit").hidden = !isQueue;
   if (isQueue) {
     resetRehearsal();
     if (hostCode && !queueUnlocked) unlockQueue(hostCode);
+  } else if (selectedPresenter) {
+    selectionRequest++;
+    resetHostViewer();
+    renderQueue();
   }
 }
 
@@ -549,3 +550,6 @@ resetRehearsal();
 resetHostViewer();
 syncDraft();
 showView();
+if (location.hash === "#upload" || location.hash === "#rehearsal") {
+  requestAnimationFrame(() => $(location.hash.slice(1))?.scrollIntoView());
+}
