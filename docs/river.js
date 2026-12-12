@@ -1,4 +1,4 @@
-import { createRiverTraffic, drawMapLife } from "./break-life.js";
+import { createRiverTraffic, drawMapLife } from "./break-life.js?v=crit-break-2";
 
 // Coordinates follow the waterways in the supplied masterplan, from west to east.
 const MAIN_CHANNEL = [[19, 286], [84, 305], [151, 297], [212, 275], [270, 245], [310, 234],
@@ -34,10 +34,19 @@ const currents = [
   current(BACKWATER, 23, 24, 1.3, "rgba(231, 250, 255, .48)"),
 ];
 
+function channelPoint(channel, position) {
+  const along = Math.max(0, Math.min(channel.length - .001, position));
+  const { x, y, dx, dy, distance, end } = channel.segments.find(({ end }) => along < end);
+  const local = (along - end + distance) / distance;
+  return [x + dx * local, y + dy * local];
+}
+
 function pointOnChannel(channel, position, lane) {
-  const { x, y, dx, dy, distance, end } = channel.segments.find(({ end }) => position < end);
-  const local = (position - end + distance) / distance;
-  return [x + dx * local - dy * lane / distance, y + dy * local + dx * lane / distance, Math.atan2(dy, dx)];
+  const [x, y] = channelPoint(channel, position);
+  const [beforeX, beforeY] = channelPoint(channel, position - 8);
+  const [afterX, afterY] = channelPoint(channel, position + 8);
+  const heading = Math.atan2(afterY - beforeY, afterX - beforeX);
+  return [x - Math.sin(heading) * lane, y + Math.cos(heading) * lane, heading];
 }
 
 function drawCurrent(ctx, channel, elapsed) {

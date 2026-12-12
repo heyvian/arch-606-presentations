@@ -1,5 +1,5 @@
 import { API_ORIGIN, STUDIO_SLOT } from "./config.js?v=parcels";
-import { createProgram } from "./program.js?v=crit-break";
+import { createProgram } from "./program.js?v=crit-break-2";
 import { acceptedFiles, cleanName, fileFormat, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js?v=parcels";
 
 const $ = (id) => document.getElementById(id);
@@ -47,12 +47,13 @@ function write(store, key, value) {
 
 const startURL = new URL(location.href);
 const invite = new URLSearchParams(startURL.hash.slice(1));
-let classCode = invite.get("class") || read("localStorage", "class-code");
+const invitedClass = classToken(startURL.href);
+let classCode = invitedClass || read("localStorage", "class-code");
 let hostCode = invite.get("host") || read("sessionStorage", "host-code");
-if (invite.has("class") || invite.has("host")) {
-  write("localStorage", "class-code", classCode);
+if (invitedClass) write("localStorage", "class-code", invitedClass);
+if (invite.has("host")) {
   write("sessionStorage", "host-code", hostCode);
-  startURL.hash = invite.has("class") ? "upload" : "";
+  startURL.hash = invitedClass ? new URLSearchParams({ class: invitedClass }) : "";
   history.replaceState(null, "", startURL);
 }
 
@@ -328,13 +329,69 @@ function uploadFile(file, headers, progress) {
     });
     xhr.addEventListener("load", () => {
       if (xhr.status === 201 && xhr.response?.presentation) resolve(xhr.response);
-      else reject(new Error(xhr.response?.error || "The upload did not finish. Try again or share a link."));
+      else reject(Object.assign(new Error(xhr.response?.error || "The upload did not finish. Try again or share a link."), { status: xhr.status }));
     });
     xhr.addEventListener("error", () => reject(new Error("The upload could not reach storage. Check your connection and try again.")));
     xhr.addEventListener("timeout", () => reject(new Error("The upload timed out. Try again or share a link.")));
     xhr.send(file);
   });
 }
+
+function classToken(link) {
+  const base = new URL("./", location.href);
+  try {
+    const url = new URL(link.trim(), base);
+    if (url.origin !== base.origin || url.pathname.replace(/\/$/, "") !== base.pathname.replace(/\/$/, "")) return "";
+    const token = new URLSearchParams(url.hash.slice(1)).get("class");
+    if (/^[\w-]{1,128}$/.test(token || "")) return token;
+  } catch {
+    // A malformed link cannot grant submission access.
+  }
+  return "";
+}
+
+function saveClassAccess(token) {
+  classCode = token;
+  write("localStorage", "class-code", token);
+  const url = new URL(location.href);
+  url.hash = new URLSearchParams({ class: token });
+  history.replaceState(null, "", url);
+  $("copy-class-link").hidden = false;
+  $("class-link").value = "";
+  $("class-access").hidden = true;
+  setFeedback($("submission-message"));
+}
+
+function showClassAccess() {
+  $("class-access").hidden = false;
+  setFeedback($("submission-message"), "Paste the class upload link to submit your selected presentation.", true);
+  $("class-link").focus();
+}
+
+$("apply-class-link").addEventListener("click", () => {
+  const token = classToken($("class-link").value);
+  if (!token) {
+    setFeedback($("submission-message"), "Paste the full class upload link from your host.", true);
+    $("class-link").focus();
+    return;
+  }
+  saveClassAccess(token);
+  form.requestSubmit();
+});
+
+$("class-link").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    $("apply-class-link").click();
+  }
+});
+
+window.addEventListener("hashchange", () => {
+  const token = classToken(location.href);
+  if (!token) return;
+  saveClassAccess(token);
+  $("upload").scrollIntoView();
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -344,14 +401,14 @@ form.addEventListener("submit", async (event) => {
   const parcel = parcelNumber(parcelInput.value);
   const message = $("submission-message");
   if (!classCode) {
-    setFeedback(message, "Open the class upload link from your host to submit. You can still use Test run here.", true);
+    showClassAccess();
     return;
   }
   const file = selectedMode() === "file" ? selectedFile : null;
   const url = file ? null : sharedLink(urlInput.value);
   if (!name || !parcel || (!file && !url)) return;
   const progress = $("upload-progress");
-  const controls = [...form.elements].filter((control) => !control.disabled);
+  const controls = [...form.elements].filter((control) => !control.disabled && !control.closest("#class-access"));
   const headers = { "X-Presenter": encodeURIComponent(name), "X-Parcel": String(parcel) };
   uploading = true;
   controls.forEach((control) => { control.disabled = true; });
@@ -366,7 +423,14 @@ form.addEventListener("submit", async (event) => {
     write("localStorage", "parcel", String(result.presentation.parcel));
     setFeedback(message, result.replaced ? `Updated parcel ${parcel} for ${result.presentation.name}.` : `Submitted parcel ${parcel} for ${result.presentation.name}.`);
   } catch (error) {
-    setFeedback(message, errorMessage(error), true);
+    if (error.status === 401) {
+      classCode = "";
+      write("localStorage", "class-code", "");
+      $("copy-class-link").hidden = true;
+      showClassAccess();
+    } else {
+      setFeedback(message, errorMessage(error), true);
+    }
   } finally {
     uploading = false;
     controls.forEach((control) => { control.disabled = false; });
@@ -613,24 +677,31 @@ $("lock-queue").addEventListener("click", () => {
   refreshQueue();
   $("manage-uploads").focus();
 });
+async function copyClassLink(code, button) {
+  const link = new URL("./", location.href);
+  link.hash = new URLSearchParams({ class: code });
+  try {
+    await navigator.clipboard.writeText(link.href);
+    button.textContent = "Class link copied";
+  } catch {
+    prompt("Copy this class upload link", link.href);
+  }
+  setTimeout(() => { button.textContent = "Copy class link"; }, 2200);
+}
+
+$("copy-class-link").hidden = !classCode;
+$("copy-class-link").addEventListener("click", (event) => copyClassLink(classCode, event.currentTarget));
+
 $("copy-invite").addEventListener("click", async () => {
   const button = $("copy-invite");
   button.disabled = true;
   try {
     const { classCode: code } = await send("/api/invite", hostCode);
-    const link = new URL("./", location.href);
-    link.hash = new URLSearchParams({ class: code });
-    try {
-      await navigator.clipboard.writeText(link.href);
-      button.textContent = "Class link copied";
-    } catch {
-      prompt("Copy this class upload link", link.href);
-    }
+    await copyClassLink(code, button);
   } catch (error) {
     $("queue-status").textContent = errorMessage(error);
   } finally {
     button.disabled = false;
-    setTimeout(() => { button.textContent = "Copy class link"; }, 2200);
   }
 });
 
@@ -667,6 +738,6 @@ resetRehearsal();
 resetHostViewer();
 syncDraft();
 showView();
-if (location.hash === "#upload" || location.hash === "#rehearsal") {
-  requestAnimationFrame(() => $(location.hash.slice(1))?.scrollIntoView());
+if (invitedClass || location.hash === "#upload" || location.hash === "#rehearsal") {
+  requestAnimationFrame(() => $(invitedClass ? "upload" : location.hash.slice(1))?.scrollIntoView());
 }

@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=upload-layout">
+  <link rel="stylesheet" href="./style.css?v=class-access">
   <link rel="stylesheet" href="./program.css">
-  <script type="module" src="./app.js?v=crit-break"></script>
+  <script type="module" src="./app.js?v=class-access"></script>
 </head>
 <body data-view="submit">
   <header class="site-header">
@@ -31,13 +31,14 @@
       <div class="studio-intro">
         <section class="hero-copy" aria-labelledby="submit-title">
           <p class="eyebrow"><span aria-hidden="true">✳</span> ARCH 606 Studio Crit</p>
-          <h1 id="submit-title">Submit your<br><em>presentation.</em></h1>
+          <h1 id="submit-title">Submit your<br><em>presentation</em></h1>
           <p>Upload a deck or share a link. A new submission replaces the previous one for your parcel.</p>
         </section>
         <nav class="section-index" aria-label="Presentation desk">
           <a href="#upload">Submit a presentation</a>
           <a href="#rehearsal">Test run</a>
           <a href="?view=present" data-view-link="queue">Present</a>
+          <button class="button compact copy-class-link" type="button" id="copy-class-link" hidden>Copy class link</button>
         </nav>
       </div>
 
@@ -89,6 +90,13 @@
               <button class="button primary" id="submit-button" type="submit">Submit presentation</button>
               <progress id="upload-progress" aria-label="Upload progress" max="100" hidden></progress>
               <p id="submission-message" class="feedback" aria-live="polite" hidden></p>
+              <div class="field" id="class-access" hidden>
+                <label for="class-link">Class upload link</label>
+                <div class="class-access-controls">
+                  <input type="text" id="class-link" placeholder="Paste the link from your host" inputmode="url" autocomplete="off">
+                  <button type="button" class="button" id="apply-class-link">Use link and submit</button>
+                </div>
+              </div>
             </div>
           </form>
         </section>

@@ -129,7 +129,9 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
         });
         const adjustedPace = front ? Math.min(pace, front.pace * .85) : pace;
         const speed = adjustedPace * (1 + .15 * Math.sin(time * 1.4 + lane));
-        rider.progress = (rider.progress + dt * speed / channel.length) % 1;
+        rider.speed ??= pace;
+        rider.speed += (speed - rider.speed) * (1 - Math.exp(-1.8 * dt));
+        rider.progress = (rider.progress + dt * rider.speed / channel.length) % 1;
       }
       const visibility = draw === ogopogo ? Math.max(0, Math.cos((time - 2) / 2.6)) ** 2 : 1;
       const edgeFade = Math.min(1, distance / margin, (channel.length - distance) / margin);
@@ -198,7 +200,7 @@ function ravens(ctx, time) {
   for (let index = 0; index < 5; index++) {
     const phase = time * .22 + index * .45;
     const radius = 39 + 7 * Math.sin(index * 2.4);
-    const x = 742 + Math.cos(phase) * radius + time % 12;
+    const x = 742 + Math.cos(phase) * radius + 13 * Math.sin(time * .3);
     const y = 165 + Math.sin(phase) * (18 + index * 2);
     const heading = Math.atan2(Math.cos(phase) * (18 + index * 2), -Math.sin(phase) * radius);
     bird(ctx, x, y, heading, 3.25, time * 4.3 + index * 2.1, "raven");

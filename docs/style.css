@@ -58,11 +58,12 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .section-index a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #a59882; text-decoration: none; font-weight: 700; }
 .section-index a::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-top: 1.5px solid currentColor; transform: rotate(45deg); margin-right: 3px; }
 .section-index a:hover { color: #8d3926; }
+.copy-class-link { margin-top: 12px; }
 .submission-workspace { display: grid; gap: 20px; }
 .submission-workspace .stage { max-width: 640px; }
 .eyebrow { display: flex; align-items: center; gap: 8px; font: 500 .75rem var(--mono); letter-spacing: .09em; text-transform: uppercase; }
 .eyebrow span { width: 8px; height: 8px; display: inline-block; background: #a74829; border-radius: 50%; }
-.hero-copy h1 { margin: 8px 0 13px; font: 400 clamp(2.7rem, 5.15vw, 5.45rem)/.98 var(--display); letter-spacing: -.07em; overflow-wrap: anywhere; }
+.hero-copy h1 { margin: 8px 0 13px; font: 400 clamp(2.7rem, 5.15vw, 5rem)/.98 var(--display); letter-spacing: -.07em; overflow-wrap: anywhere; }
 .hero-copy h1 em { font-style: normal; color: #6333ba; }
 .hero-copy > p:last-child { color: #51473d; max-width: 360px; margin-top: 19px; line-height: 1.45; text-wrap: pretty; }
 
@@ -75,6 +76,8 @@ legend { margin-bottom: 7px; }
 input[type="text"], input[type="url"], input[type="password"], select { width: 100%; min-width: 0; background: var(--white); color: var(--ink); border: 1px solid #c8d0c5; border-radius: 8px; min-height: 42px; padding: 8px 11px; }
 input::placeholder { color: #64736d; opacity: 1; }
 #submission-form { display: grid; gap: 15px; }
+.class-access-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.class-access-controls input { flex: 1 1 15rem; }
 .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 4px; border-radius: 9px; border: 1px solid var(--line); background: #eee7da; }
 .segmented label { position: relative; min-width: 0; cursor: pointer; }
 .segmented input { position: absolute; opacity: 0; margin: 0; width: 100%; height: 100%; pointer-events: none; }
