@@ -1,7 +1,8 @@
 import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
-import { startRiver } from "./river.js";
+import { startRiver } from "./river.js?v=crit-break";
+import { startStudioLink } from "./studio-link.js";
 
 export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
   const root = document.getElementById("program");
@@ -20,6 +21,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
   let revision = 0;
   let pdf;
   let stopRiver;
+  let stopStudio;
   let returnFocus;
 
   function resetStage() {
@@ -28,6 +30,8 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     pdf = null;
     stopRiver?.();
     stopRiver = null;
+    stopStudio?.();
+    stopStudio = null;
     stage.replaceChildren();
     tools.replaceChildren();
     hint.textContent = "";
@@ -104,7 +108,8 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
       scene = "title";
       const entry = entries.get(parcel);
       showTitle(parcel, entry?.name);
-      label(`Parcel ${parcel}`, entry ? "Open presentation" : "Next parcel", { previous: index > 0 });
+      const action = parcel === STUDIO_SLOT.parcel && mode === "host" ? "Open in Studio" : "Open presentation";
+      label(`Parcel ${parcel}`, entry ? action : "Next parcel", { previous: index > 0 });
     }
   }
 
@@ -115,10 +120,12 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     label(`Parcel ${parcel}`, "Next parcel");
     if (parcel === STUDIO_SLOT.parcel) {
       message(STUDIO_SLOT.label);
-      hint.textContent = mode === "host" ?
-        "Switch to Poly Nation Studio on this computer. Return here when you’re ready for the next parcel." :
-        "Live presentation on the host’s computer.";
       hint.hidden = false;
+      if (mode === "host") {
+        connectStudio(opening);
+      } else {
+        hint.textContent = "Live presentation on the host’s computer.";
+      }
       return;
     }
     message("Opening presentation…");
@@ -164,6 +171,33 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
       if (revision !== opening) return;
       message(errorMessage(error));
     }
+  }
+
+  function connectStudio(opening) {
+    stopStudio?.();
+    tools.replaceChildren();
+    hint.textContent = "Connecting to Poly Nation Studio on this computer…";
+    stopStudio = startStudioLink({
+      onStarted() {
+        if (revision !== opening) return;
+        hint.textContent = "Studio is presenting. Finish there to continue to Parcel 3.";
+      },
+      onFinished() {
+        if (revision === opening) showStop(stopIndex + 1);
+      },
+      onError(error) {
+        if (revision !== opening) return;
+        hint.textContent = error.message.startsWith("open the saved project") ?
+          "Open your project and exit any active tools in Studio, then try again." :
+          "Turn on Link ARCH 606 Crit Desk in Studio and try again. You can also switch to Studio yourself.";
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "button";
+        retry.textContent = "Try Studio again";
+        retry.addEventListener("click", () => connectStudio(opening));
+        tools.replaceChildren(retry);
+      },
+    });
   }
 
   function advance() {

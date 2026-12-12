@@ -1,3 +1,5 @@
+import { createRiverTraffic, drawMapLife } from "./break-life.js";
+
 // Coordinates follow the waterways in the supplied masterplan, from west to east.
 const MAIN_CHANNEL = [[19, 286], [84, 305], [151, 297], [212, 275], [270, 245], [310, 234],
   [369, 228], [426, 231], [489, 233], [550, 238], [610, 239], [671, 235], [725, 234],
@@ -32,6 +34,12 @@ const currents = [
   current(BACKWATER, 23, 24, 1.3, "rgba(231, 250, 255, .48)"),
 ];
 
+function pointOnChannel(channel, position, lane) {
+  const { x, y, dx, dy, distance, end } = channel.segments.find(({ end }) => position < end);
+  const local = (position - end + distance) / distance;
+  return [x + dx * local - dy * lane / distance, y + dy * local + dx * lane / distance, Math.atan2(dy, dx)];
+}
+
 function drawCurrent(ctx, channel, elapsed) {
   const { segments, length, spacing, speed, spread, color } = channel;
   ctx.strokeStyle = color;
@@ -61,30 +69,43 @@ export function startRiver(canvas) {
   let start;
   canvas.width = mapWidth;
   canvas.height = mapHeight;
+  let drawTraffic = createRiverTraffic(currents, pointOnChannel);
 
-  function animate(time) {
-    if (stopped || reducedMotion.matches) return;
-    start ??= time;
+  function draw(elapsed, move) {
     ctx.clearRect(0, 0, mapWidth, mapHeight);
     ctx.globalCompositeOperation = "source-over";
     ctx.lineWidth = 1.3;
     ctx.lineCap = "round";
-    for (const channel of currents) drawCurrent(ctx, channel, (time - start) / 1000);
+    if (move) for (const channel of currents) drawCurrent(ctx, channel, elapsed);
+    drawTraffic(ctx, elapsed, move);
     ctx.globalCompositeOperation = "destination-in";
     ctx.drawImage(mask, 0, 0, mapWidth, mapHeight);
+    ctx.globalCompositeOperation = "source-over";
+    drawMapLife(ctx, elapsed);
+  }
+
+  function animate(time) {
+    if (stopped || reducedMotion.matches) return;
+    start ??= time;
+    draw((time - start) / 1000, true);
     frame = requestAnimationFrame(animate);
   }
 
   function updateMotion() {
     cancelAnimationFrame(frame);
-    ctx.clearRect(0, 0, mapWidth, mapHeight);
-    if (!stopped && !reducedMotion.matches && mask.complete && mask.naturalWidth) {
+    if (stopped || !mask.complete || !mask.naturalWidth) return;
+    if (reducedMotion.matches) {
+      start = undefined;
+      drawTraffic = createRiverTraffic(currents, pointOnChannel);
+      draw(0, false);
+    } else {
       frame = requestAnimationFrame(animate);
     }
   }
 
   mask.addEventListener("load", updateMotion);
   reducedMotion.addEventListener("change", updateMotion);
+  updateMotion();
   return () => {
     stopped = true;
     cancelAnimationFrame(frame);
