@@ -193,7 +193,7 @@ async function getPresentation(env, id) {
   const modes = ["inline", "download"];
   const [viewUrl, downloadUrl] = await Promise.all(modes.map(async (mode) => {
     const token = await signature(env.HOST_CODE, record.asset, mode, expires);
-    return `/api/assets/${record.asset}/${mode}?expires=${expires}&token=${token}`;
+    return `/api/assets/${record.asset}/${mode}/${expires}/${token}`;
   }));
   return json({ ...publicRecord(record), viewUrl, downloadUrl });
 }
@@ -222,9 +222,8 @@ function disposition(mode, name) {
   return `${mode}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
-async function serveAsset(request, env, url, asset, mode) {
-  const expires = Number(url.searchParams.get("expires"));
-  const token = url.searchParams.get("token") || "";
+async function serveAsset(request, env, asset, mode, expiry, token = "") {
+  const expires = Number(expiry);
   if (!Number.isSafeInteger(expires) || expires < Date.now() / 1000 ||
       !ID.test(token) || !constantTimeEqual(token, await signature(env.HOST_CODE, asset, mode, expires))) {
     fail(403, "This presentation link has expired or is invalid. Reopen it from the host queue.");
@@ -267,8 +266,8 @@ async function route(request, env, ctx) {
   if (path === "/api/health" && method === "GET") return json({ ready: true });
   if (path === "/api/submissions" && method === "POST") return submit(request, env, ctx);
 
-  const [, asset, mode] = path.match(/^\/api\/assets\/([^/]+)\/(inline|download)$/) || [];
-  if (ASSET.test(asset || "") && (method === "GET" || method === "HEAD")) return serveAsset(request, env, url, asset, mode);
+  const [, asset, mode, expiry, proof] = path.match(/^\/api\/assets\/([^/]+)\/(inline|download)(?:\/(\d+)\/([a-f0-9]+))?$/) || [];
+  if (ASSET.test(asset || "") && (method === "GET" || method === "HEAD")) return serveAsset(request, env, asset, mode, expiry, proof);
 
   const [, id] = path.match(/^\/api\/submissions\/([^/]+)$/) || [];
   if (path === "/api/submissions" || path === "/api/invite" || ID.test(id || "")) {
