@@ -1,5 +1,5 @@
-import { PARCEL_ORDER } from "./formats.js";
-import { STUDIO_SLOT } from "./config.js";
+import { PARCEL_ORDER } from "./formats.js?v=parcels";
+import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
 import { startRiver } from "./river.js";
 

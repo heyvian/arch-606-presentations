@@ -1,6 +1,6 @@
-import { API_ORIGIN, STUDIO_SLOT } from "./config.js";
+import { API_ORIGIN, STUDIO_SLOT } from "./config.js?v=parcels";
 import { createProgram } from "./program.js";
-import { acceptedFiles, cleanName, fileFormat, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js";
+import { acceptedFiles, cleanName, fileFormat, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js?v=parcels";
 
 const $ = (id) => document.getElementById(id);
 const form = $("submission-form");
