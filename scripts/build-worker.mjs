@@ -23,7 +23,7 @@ await Promise.all([
   writeFile(new URL(".openai/hosting.json", dist), JSON.stringify({
     project_id: projectId,
     d1: null,
-    r2: { binding: "BUCKET" },
+    r2: "BUCKET",
   }, null, 2) + "\n"),
   writeFile(new URL("server/index.js", dist), source),
 ]);
