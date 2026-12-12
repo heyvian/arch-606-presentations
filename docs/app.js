@@ -1,6 +1,8 @@
+import { showPdf } from "./pdf-slides.js";
+import { importSlidePdf } from "./slide-import.js";
 import { API_ORIGIN, STUDIO_SLOT } from "./config.js?v=parcels";
-import { createProgram } from "./program.js?v=crit-break-2";
-import { acceptedFiles, cleanName, fileFormat, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js?v=parcels";
+import { createProgram } from "./program.js?v=fifth-city";
+import { acceptedFiles, cleanName, fileFormat, isMediaLink, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js?v=fifth-city";
 
 const $ = (id) => document.getElementById(id);
 const form = $("submission-form");
@@ -8,6 +10,7 @@ const nameInput = $("presenter-name");
 const parcelInput = $("presenter-parcel");
 const fileInput = $("presentation-file");
 const urlInput = $("presentation-link");
+const exportInput = $("pdf-export");
 const testButton = $("test-button");
 const hostCodeInput = $("host-code");
 const hostStage = $("host-stage");
@@ -16,8 +19,11 @@ const rehearsalActions = $("rehearsal-actions");
 const hostActions = $("host-viewer-actions");
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const fileSizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const slidePreviews = new WeakMap();
 
 let selectedFile = null;
+let preparedPdf = null;
+let importController = null;
 let uploading = false;
 let rehearsalBlob = null;
 let presenters = [];
@@ -95,9 +101,10 @@ function showView() {
   $("submit-view").hidden = isQueue;
   $("return-to-submit").hidden = !isQueue;
   $("upload-brand").hidden = isQueue;
+  $("maker-credit").hidden = isQueue;
   $("upload-footer").hidden = isQueue;
   document.body.dataset.view = isQueue ? "queue" : "submit";
-  document.title = isQueue ? "ARCH 606 · Presentation Queue" : "ARCH 606 · Presentation Desk";
+  document.title = isQueue ? "ARCH 606 · Presentation Queue" : "Fifth City · Presentation Desk";
   if (isQueue) {
     resetRehearsal();
     if (hostCode && !queueUnlocked) unlockQueue(hostCode);
@@ -139,7 +146,13 @@ function makeLink(text, url, { primary = false, download } = {}) {
   return anchor;
 }
 
+function releaseSlidePreview(stage) {
+  slidePreviews.get(stage)?.close();
+  slidePreviews.delete(stage);
+}
+
 function stagePlaceholder(stage, text) {
+  releaseSlidePreview(stage);
   const frame = document.createElement("div");
   frame.className = "stage-placeholder";
   const icon = document.createElement("span");
@@ -156,8 +169,66 @@ function setHint(element, message = "") {
   element.hidden = !message;
 }
 
+function addFullscreen(stage, actions, hint) {
+  if (!document.fullscreenEnabled) return;
+  actions.append(makeButton("Full screen", async () => {
+    try {
+      if (document.fullscreenElement === stage) await document.exitFullscreen();
+      else {
+        await stage.requestFullscreen();
+        if (slidePreviews.has(stage)) stage.focus();
+      }
+    } catch {
+      setHint(hint, "This browser could not enter full screen. Open the presentation in a new tab.");
+    }
+  }));
+}
+
+function showSlidePreview(stage, actions, hint, source, fullscreen) {
+  stagePlaceholder(stage, "Loading slides…");
+  const position = document.createElement("span");
+  position.className = "slide-position";
+  position.setAttribute("aria-live", "polite");
+  const previous = makeButton("Previous slide", () => slidePreviews.get(stage)?.turn(-1));
+  const next = makeButton("Next slide", () => slidePreviews.get(stage)?.turn(1));
+  const keyboard = new AbortController();
+  stage.tabIndex = 0;
+  stage.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const direction = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 }[event.key];
+    if (direction && slidePreviews.get(stage)?.turn(direction)) event.preventDefault();
+  }, { signal: keyboard.signal });
+  previous.disabled = next.disabled = true;
+  actions.append(previous, next, position);
+  if (fullscreen) addFullscreen(stage, actions, hint);
+  if (source.original) actions.append(makeLink("Source link", source.original));
+  if (source.download) actions.append(makeLink("Download slides", source.download, { download: source.filename }));
+  const preview = showPdf(stage, source.src, (page, count) => {
+    previous.disabled = page === 1;
+    next.disabled = page === count;
+    position.textContent = `Slide ${page} of ${count}`;
+    setHint(hint);
+  }, () => {
+    stagePlaceholder(stage, "The slide preview could not open this PDF.");
+    previous.disabled = next.disabled = true;
+    setHint(hint, "Try exporting the deck as a fresh PDF.");
+  });
+  slidePreviews.set(stage, {
+    turn: preview.turn,
+    close() {
+      keyboard.abort();
+      stage.removeAttribute("tabindex");
+      preview.close();
+    },
+  });
+}
+
 function fillViewer(stage, actions, hint, source, { showFullscreen = true, autoplay = false, onEnded } = {}) {
   const { viewer, src, open, original, download, filename } = source;
+  if (viewer === "pdf" && src) {
+    showSlidePreview(stage, actions, hint, source, showFullscreen);
+    return;
+  }
   const tags = { pdf: "iframe", embed: "iframe", image: "img", audio: "audio", video: "video" };
   const tag = tags[viewer];
   if (tag && src) {
@@ -181,16 +252,7 @@ function fillViewer(stage, actions, hint, source, { showFullscreen = true, autop
       setHint(hint, "Use the source or download the original file to try it in another player.");
     });
     stage.replaceChildren(media);
-    if (showFullscreen && document.fullscreenEnabled) {
-      actions.append(makeButton("Full screen", async () => {
-        try {
-          if (document.fullscreenElement === stage) await document.exitFullscreen();
-          else await stage.requestFullscreen();
-        } catch {
-          setHint(hint, "This browser could not enter full screen. Open the presentation in a new tab.");
-        }
-      }));
-    }
+    if (showFullscreen) addFullscreen(stage, actions, hint);
   } else {
     stagePlaceholder(stage, viewer === "native" ? `Open in ${source.label}` : "Open this presentation at its source");
   }
@@ -206,6 +268,57 @@ function fillViewer(stage, actions, hint, source, { showFullscreen = true, autop
 
 function selectedMode() {
   return form.elements.source.value;
+}
+
+function resetImport() {
+  importController?.abort();
+  importController = null;
+  preparedPdf = null;
+  exportInput.value = "";
+  $("pdf-export-field").hidden = true;
+  setHint($("import-status"));
+}
+
+async function playbackSource() {
+  const inLinkMode = selectedMode() === "link";
+  const file = inLinkMode ? null : selectedFile;
+  const url = inLinkMode ? sharedLink(urlInput.value) : null;
+  if (!file && !url) return null;
+  if ((file && fileFormat(file.name).viewer !== "native") || (url && isMediaLink(url))) return { file, url };
+  if (preparedPdf) return { file: preparedPdf, url };
+  if (importController) return null;
+
+  const controller = new AbortController();
+  importController = controller;
+  const { signal } = controller;
+  setHint($("import-status"), "Preparing slides…");
+  syncDraft();
+  try {
+    const pdf = await importSlidePdf({ file, url, classCode }, {
+      signal,
+      onProgress: (message) => {
+        if (!signal.aborted) setHint($("import-status"), message);
+      },
+    });
+    if (signal.aborted) return null;
+    preparedPdf = pdf;
+    $("pdf-export-field").hidden = true;
+    setHint($("import-status"), "Slides ready to rehearse.");
+    return { file: pdf, url };
+  } catch (error) {
+    if (signal.aborted) return null;
+    const detail = url && !/^(?:Save or download|This Google Slides|Open the class)/.test(error.message)
+      ? "This link couldn’t be imported. Save or download the deck as a PDF and attach it below."
+      : url ? error.message : "This deck couldn’t be imported. Export it as a PDF and attach it below.";
+    setHint($("import-status"), detail);
+    $("pdf-export-field").hidden = false;
+    return null;
+  } finally {
+    if (importController === controller) {
+      importController = null;
+      syncDraft();
+    }
+  }
 }
 
 function resetRehearsal() {
@@ -224,11 +337,12 @@ function syncDraft() {
   urlInput.required = linkMode;
   fileInput.disabled = linkMode;
   const hasSource = linkMode ? !!sharedLink(urlInput.value) : !!selectedFile;
-  testButton.disabled = !hasSource;
-  $("submit-button").disabled = uploading || !hasSource || !cleanName(nameInput.value) || !parcelNumber(parcelInput.value);
+  testButton.disabled = uploading || !!importController || !hasSource;
+  $("submit-button").disabled = uploading || !!importController || !hasSource || !cleanName(nameInput.value) || !parcelNumber(parcelInput.value);
 }
 
 function selectFile(file) {
+  resetImport();
   const format = file && fileFormat(file.name);
   selectedFile = null;
   if (file && (!format || file.name.length > 255)) {
@@ -281,34 +395,48 @@ nameInput.addEventListener("change", () => write("localStorage", "presenter", cl
 form.querySelectorAll('input[name="source"]').forEach((radio) => {
   radio.addEventListener("change", () => {
     setFeedback($("submission-message"));
+    resetImport();
     resetRehearsal();
     syncDraft();
   });
 });
 urlInput.addEventListener("input", () => {
+  resetImport();
   resetRehearsal();
   syncDraft();
 });
 
-testButton.addEventListener("click", () => {
-  resetRehearsal();
-  let source;
-  if (selectedMode() === "link") {
-    const url = sharedLink(urlInput.value);
-    if (!url) return;
-    source = linkFormat(url);
-  } else if (selectedFile) {
-    const format = fileFormat(selectedFile.name);
-    rehearsalBlob = URL.createObjectURL(selectedFile);
-    source = {
-      ...format,
-      src: rehearsalBlob,
-      open: format.viewer === "pdf" ? rehearsalBlob : null,
-      download: rehearsalBlob,
-      filename: selectedFile.name,
-    };
+exportInput.addEventListener("change", async () => {
+  const file = exportInput.files[0];
+  if (!file) return;
+  if (fileFormat(file.name)?.viewer !== "pdf" || !file.size || file.size > MAX_FILE_SIZE ||
+      await file.slice(0, 5).text() !== "%PDF-") {
+    exportInput.value = "";
+    preparedPdf = null;
+    setHint($("import-status"), "Choose a valid PDF export up to 50 MB.");
+    return;
   }
-  if (source) fillViewer(rehearsalStage, rehearsalActions, $("rehearsal-hint"), source);
+  importController?.abort();
+  importController = null;
+  preparedPdf = file;
+  setHint($("import-status"), "Slides ready to rehearse.");
+  resetRehearsal();
+  syncDraft();
+});
+
+testButton.addEventListener("click", async () => {
+  const draft = await playbackSource();
+  if (!draft || document.body.dataset.view !== "submit") return;
+  resetRehearsal();
+  if (draft.file) {
+    const format = fileFormat(draft.file.name);
+    rehearsalBlob = URL.createObjectURL(draft.file);
+    fillViewer(rehearsalStage, rehearsalActions, $("rehearsal-hint"), {
+      ...format, src: rehearsalBlob, download: rehearsalBlob, filename: draft.file.name,
+    });
+  } else {
+    fillViewer(rehearsalStage, rehearsalActions, $("rehearsal-hint"), linkFormat(draft.url));
+  }
 });
 
 function uploadFile(file, headers, progress) {
@@ -356,7 +484,6 @@ function saveClassAccess(token) {
   const url = new URL(location.href);
   url.hash = new URLSearchParams({ class: token });
   history.replaceState(null, "", url);
-  $("copy-class-link").hidden = false;
   $("class-link").value = "";
   $("class-access").hidden = true;
   setFeedback($("submission-message"));
@@ -397,19 +524,21 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const submitButton = $("submit-button");
   if (submitButton.disabled) return;
-  const name = cleanName(nameInput.value);
-  const parcel = parcelNumber(parcelInput.value);
   const message = $("submission-message");
   if (!classCode) {
     showClassAccess();
     return;
   }
-  const file = selectedMode() === "file" ? selectedFile : null;
-  const url = file ? null : sharedLink(urlInput.value);
-  if (!name || !parcel || (!file && !url)) return;
+  const draft = await playbackSource();
+  if (!draft) return;
+  const { file, url } = draft;
+  const name = cleanName(nameInput.value);
+  const parcel = parcelNumber(parcelInput.value);
+  if (!name || !parcel) return;
   const progress = $("upload-progress");
   const controls = [...form.elements].filter((control) => !control.disabled && !control.closest("#class-access"));
   const headers = { "X-Presenter": encodeURIComponent(name), "X-Parcel": String(parcel) };
+  if (file && url) headers["X-Source-Link"] = encodeURIComponent(url.href);
   uploading = true;
   controls.forEach((control) => { control.disabled = true; });
   submitButton.textContent = "Submitting…";
@@ -426,7 +555,6 @@ form.addEventListener("submit", async (event) => {
     if (error.status === 401) {
       classCode = "";
       write("localStorage", "class-code", "");
-      $("copy-class-link").hidden = true;
       showClassAccess();
     } else {
       setFeedback(message, errorMessage(error), true);
@@ -517,6 +645,7 @@ function sourceFor(record) {
     open: format.viewer === "pdf" ? src : null,
     download: new URL(record.downloadUrl, API_ORIGIN).href,
     filename: record.label,
+    original: record.sourceUrl,
   };
 }
 
@@ -590,7 +719,6 @@ function displayManagement() {
   $("unlock-panel").hidden = queueUnlocked || !managementOpen;
   $("manage-uploads").hidden = queueUnlocked;
   $("manage-uploads").setAttribute("aria-expanded", String(!queueUnlocked && managementOpen));
-  $("copy-invite").hidden = !queueUnlocked;
   $("lock-queue").hidden = !queueUnlocked;
 }
 
@@ -677,34 +805,6 @@ $("lock-queue").addEventListener("click", () => {
   refreshQueue();
   $("manage-uploads").focus();
 });
-async function copyClassLink(code, button) {
-  const link = new URL("./", location.href);
-  link.hash = new URLSearchParams({ class: code });
-  try {
-    await navigator.clipboard.writeText(link.href);
-    button.textContent = "Class link copied";
-  } catch {
-    prompt("Copy this class upload link", link.href);
-  }
-  setTimeout(() => { button.textContent = "Copy class link"; }, 2200);
-}
-
-$("copy-class-link").hidden = !classCode;
-$("copy-class-link").addEventListener("click", (event) => copyClassLink(classCode, event.currentTarget));
-
-$("copy-invite").addEventListener("click", async () => {
-  const button = $("copy-invite");
-  button.disabled = true;
-  try {
-    const { classCode: code } = await send("/api/invite", hostCode);
-    await copyClassLink(code, button);
-  } catch (error) {
-    $("queue-status").textContent = errorMessage(error);
-  } finally {
-    button.disabled = false;
-  }
-});
-
 const program = createProgram({
   async getProgram() {
     const data = await send("/api/program");
@@ -720,6 +820,7 @@ const program = createProgram({
     if (visible) {
       resetRehearsal();
       selectionRequest++;
+      releaseSlidePreview(hostStage);
       hostStage.replaceChildren();
       $("upload-footer").hidden = true;
       document.body.dataset.view = "program";
@@ -734,6 +835,25 @@ const program = createProgram({
 $("start-program").addEventListener("click", (event) => program.start("host", PARCEL_ORDER[0], event.currentTarget));
 $("preview-program").addEventListener("click", (event) => program.start("class", PARCEL_ORDER[0], event.currentTarget));
 
+const deadline = Date.parse($("upload-deadline").dateTime);
+const deadlineCountdown = $("deadline-countdown");
+
+function updateCountdown() {
+  const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  if (!remaining) {
+    deadlineCountdown.textContent = "Time’s up. The crit waits for no one.";
+  } else {
+    const days = Math.floor(remaining / 86400);
+    const hours = Math.floor(remaining / 3600) % 24;
+    const minutes = Math.floor(remaining / 60) % 60;
+    const seconds = remaining % 60;
+    deadlineCountdown.textContent = `${days ? `${days}d ` : ""}${hours}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s left. Get to work. The clock is doing its part.`;
+  }
+  deadlineCountdown.hidden = false;
+  if (remaining) setTimeout(updateCountdown, 1000);
+}
+
+updateCountdown();
 resetRehearsal();
 resetHostViewer();
 syncDraft();

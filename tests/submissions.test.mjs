@@ -51,7 +51,7 @@ function submitLink(send, { parcel = "9", name = "First Presenter", token = clas
     method: "POST",
     token,
     headers: { "X-Parcel": parcel, "X-Presenter": name, "Content-Type": "application/json" },
-    body: JSON.stringify({ url: "https://example.com/presentation" }),
+    body: JSON.stringify({ url: "https://example.com/presentation.mp4" }),
   });
 }
 
@@ -119,4 +119,22 @@ test("a file upload is playable through its signed URL, and an interrupted uploa
   assert.equal(bytes.status, 206);
   assert.equal(await bytes.text(), "%PDF-");
   assert.equal((await send(record.viewUrl.replace(/.$/, record.viewUrl.endsWith("f") ? "0" : "f"))).status, 403);
+});
+
+test("Google Slides import accepts a shared export and refuses redirects outside Google", async (context) => {
+  const send = fixture();
+  const payload = JSON.stringify({ url: "https://docs.google.com/presentation/d/test_deck/edit" });
+  const options = { method: "POST", token: classCode, body: payload };
+  const network = context.mock.method(globalThis, "fetch", async (target) => {
+    assert.equal(String(target), "https://docs.google.com/presentation/d/test_deck/export/pdf");
+    return new Response("%PDF-1.7 fixture", { headers: { "Content-Type": "application/pdf" } });
+  });
+  assert.equal((await send("/api/slides/export", { ...options, token: undefined })).status, 401);
+  assert.equal(network.mock.callCount(), 0);
+  const imported = await send("/api/slides/export", options);
+  assert.equal(imported.status, 200);
+  assert.equal(await imported.text(), "%PDF-1.7 fixture");
+  network.mock.mockImplementation(async () => Response.redirect("https://other.example/deck.pdf"));
+  assert.equal((await send("/api/slides/export", options)).status, 422);
+  assert.equal(network.mock.callCount(), 2);
 });

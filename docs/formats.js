@@ -110,3 +110,20 @@ export function linkFormat(url) {
   if (direct && direct.viewer !== "native") return { ...direct, src: original, open: original };
   return { label: host, viewer: "external", open: original };
 }
+
+export function googleSlidesPdf(url) {
+  if (url.hostname !== "docs.google.com" || (url.port && url.port !== "443")) return null;
+  const match = url.pathname.match(/^\/presentation\/(?:u\/\d+\/)?d\/(e\/)?([\w-]+)(?:\/|$)/);
+  if (!match) return null;
+  const [, published, id] = match;
+  const target = new URL(`/presentation/d/${published || ""}${id}/${published ? "pub" : "export/pdf"}`, "https://docs.google.com");
+  if (published) target.searchParams.set("output", "pdf");
+  const resourceKey = url.searchParams.get("resourcekey");
+  if (resourceKey) target.searchParams.set("resourcekey", resourceKey);
+  return target;
+}
+
+export function isMediaLink(url) {
+  const { viewer, label } = linkFormat(url);
+  return ["image", "audio", "video"].includes(viewer) || ["YouTube", "Vimeo"].includes(label);
+}

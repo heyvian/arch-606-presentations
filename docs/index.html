@@ -6,22 +6,23 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="description" content="Submit, rehearse, and present your ARCH 606 studio work.">
   <meta name="color-scheme" content="light">
-  <title>ARCH 606 · Presentation Desk</title>
+  <title>Fifth City · Presentation Desk</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=class-access">
+  <link rel="stylesheet" href="./style.css?v=fifth-city">
   <link rel="stylesheet" href="./program.css">
-  <script type="module" src="./app.js?v=class-access"></script>
+  <script type="module" src="./app.js?v=fifth-city"></script>
 </head>
 <body data-view="submit">
   <header class="site-header">
     <div class="header-inner">
-      <a class="wordmark" id="upload-brand" href="./" data-view-link="submit" aria-label="Dr. FixBoi’s ARCH 606 Presentation Desk">
-        <img src="./assets/fixboi.png" alt="" width="38" height="38">
-        <span>Dr. FixBoi’s <strong>Presentation Desk</strong></span>
+      <a class="wordmark" id="upload-brand" href="./" data-view-link="submit" aria-label="Fifth City Presentation Desk">
+        <span class="wordmark-symbol" aria-hidden="true"></span>
+        <span><strong>Fifth City</strong><small>Presentation Desk</small></span>
       </a>
+      <span class="maker-credit" id="maker-credit">by Dr. FixBoi</span>
       <a class="return-link" id="return-to-submit" href="./" data-view-link="submit" hidden>Class submission</a>
     </div>
   </header>
@@ -30,7 +31,7 @@
     <div id="submit-view">
       <div class="studio-intro">
         <section class="hero-copy" aria-labelledby="submit-title">
-          <p class="eyebrow"><span aria-hidden="true">✳</span> ARCH 606 Studio Crit</p>
+          <p class="eyebrow"><span aria-hidden="true"></span> ARCH 606 Studio Crit</p>
           <h1 id="submit-title">Submit your<br><em>presentation</em></h1>
           <p>Upload a deck or share a link. A new submission replaces the previous one for your parcel.</p>
         </section>
@@ -38,8 +39,11 @@
           <a href="#upload">Submit a presentation</a>
           <a href="#rehearsal">Test run</a>
           <a href="?view=present" data-view-link="queue">Present</a>
-          <button class="button compact copy-class-link" type="button" id="copy-class-link" hidden>Copy class link</button>
         </nav>
+        <figure class="studio-detail">
+          <img src="./assets/studio-masterplan.webp" width="1443" height="587" alt="Fifth City masterplan detail showing the river, streets and rail alignment">
+          <figcaption>Fifth City Master Plan</figcaption>
+        </figure>
       </div>
 
       <div class="submission-workspace">
@@ -48,7 +52,11 @@
             <h2 id="form-title">Your submission</h2>
             <button class="button compact" id="preview-program" type="button">Preview class presentation</button>
           </div>
-          <p class="deadline"><strong>Absolute latest upload</strong> <time datetime="2026-12-15T08:15:00-07:00">Tuesday, December 15 at 8:15 a.m. MT</time></p>
+          <div class="deadline">
+            <strong>Absolute latest upload</strong>
+            <time id="upload-deadline" datetime="2026-12-15T08:15:00-07:00">Tuesday, December 15 at 8:15 a.m. MT</time>
+            <p id="deadline-countdown" class="deadline-countdown" role="timer" hidden></p>
+          </div>
           <form id="submission-form">
             <div class="submission-fields">
               <div class="field">
@@ -59,7 +67,7 @@
               </div>
               <div class="field">
                 <label for="presenter-name">Full name</label>
-                <input type="text" id="presenter-name" name="presenter" placeholder="e.g. Alex Chen" autocomplete="name" maxlength="100" required>
+                <input type="text" id="presenter-name" name="presenter" placeholder="Bernard Eisenman" autocomplete="name" maxlength="100" required>
               </div>
             </div>
 
@@ -84,7 +92,12 @@
             <div id="link-field" class="field" hidden>
               <label for="presentation-link">Presentation URL</label>
               <input type="url" id="presentation-link" name="url" placeholder="https://" maxlength="2048" inputmode="url" disabled>
-              <p class="field-hint">Canva, Google Slides, PowerPoint Online, video, or another shared link. Check its sharing permissions for the host.</p>
+              <p class="field-hint">Paste a shared deck or media link. The desk will import slides it can access.</p>
+            </div>
+            <p id="import-status" class="field-hint" aria-live="polite" hidden></p>
+            <div id="pdf-export-field" class="field" hidden>
+              <label for="pdf-export">PDF export</label>
+              <input type="file" id="pdf-export" accept="application/pdf,.pdf">
             </div>
             <div class="form-actions">
               <button class="button primary" id="submit-button" type="submit">Submit presentation</button>
@@ -120,7 +133,6 @@
         <div class="queue-header-actions" id="queue-header-actions">
           <button type="button" id="start-program" class="button primary">Start presentation</button>
           <button type="button" id="manage-uploads" class="button" aria-controls="unlock-panel" aria-expanded="false">Manage uploads</button>
-          <button type="button" id="copy-invite" class="button" hidden>Copy class link</button>
           <button type="button" id="lock-queue" class="button" hidden>Lock management</button>
         </div>
       </header>

@@ -1,4 +1,4 @@
-import { cleanName, fileFormat, linkFormat, MAX_FILE_SIZE, parcelNumber, sharedLink } from "../docs/formats.js";
+import { cleanName, fileFormat, googleSlidesPdf, linkFormat, MAX_FILE_SIZE, parcelNumber, sharedLink } from "../docs/formats.js";
 
 const REQUIRED_SECRETS = ["CLASS_CODE", "HOST_CODE"];
 const ID = /^[a-f0-9]{64}$/;
@@ -142,8 +142,9 @@ async function submit(request, env, ctx) {
     if (!format || label.length > 255 || /[\p{Cc}\/\\]/u.test(label)) {
       fail(400, "Choose a supported file or share it as a link.");
     }
+    const source = sharedLink(decodedHeader(request, "X-Source-Link"));
     const asset = await saveUpload(request, store, label, format);
-    presentation = { kind: "file", label, format: format.extension.toUpperCase(), asset };
+    presentation = { kind: "file", label, format: format.extension.toUpperCase(), asset, sourceUrl: source?.href };
   } else {
     const body = await readSmallJson(request);
     const url = sharedLink(body?.url);
@@ -198,7 +199,7 @@ async function getPresentation(env, id) {
     const token = await signature(env.HOST_CODE, record.asset, mode, expires);
     return `/api/assets/${record.asset}/${mode}/${expires}/${token}`;
   }));
-  return json({ ...publicRecord(record), viewUrl, downloadUrl });
+  return json({ ...publicRecord(record), viewUrl, downloadUrl, sourceUrl: record.sourceUrl });
 }
 
 async function deletePresentation(env, ctx, id) {
@@ -260,6 +261,55 @@ async function serveAsset(request, env, asset, mode, expiry, token = "") {
   return new Response(body.body, { headers, status });
 }
 
+function permittedGoogleDownload(url) {
+  return url.protocol === "https:" && !url.username && !url.password && !url.port &&
+    (url.hostname === "docs.google.com" || url.hostname.endsWith(".googleusercontent.com"));
+}
+
+async function exportSlides(request, env) {
+  await authorize(request, env.CLASS_CODE, "Open the class upload link to import slides.");
+  const body = await readSmallJson(request);
+  const link = sharedLink(body?.url);
+  let target = link && googleSlidesPdf(link);
+  if (!target) fail(422, "Upload a PDF export for this link.");
+  const timeout = AbortSignal.timeout(18000);
+  const unavailable = "This Google Slides link could not be exported. Check its sharing permissions or attach a PDF export.";
+
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const response = await fetch(target, { redirect: "manual", signal: timeout, headers: { Accept: "application/pdf" } });
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("Location");
+        await response.body?.cancel();
+        if (!location) fail(422, unavailable);
+        target = new URL(location, target);
+        if (!permittedGoogleDownload(target)) fail(422, unavailable);
+        continue;
+      }
+      if (!response.ok || !response.body || !response.headers.get("Content-Type")?.startsWith("application/pdf")) {
+        await response.body?.cancel();
+        fail(422, unavailable);
+      }
+      if (Number(response.headers.get("Content-Length")) > MAX_FILE_SIZE) {
+        await response.body.cancel();
+        fail(413, "The exported PDF exceeds 50 MB.");
+      }
+      let bytes = 0;
+      const limited = response.body.pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+          bytes += chunk.byteLength;
+          if (bytes > MAX_FILE_SIZE) controller.error(new Error("The exported PDF exceeds 50 MB."));
+          else controller.enqueue(chunk);
+        },
+      }));
+      return new Response(limited, { headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store" } });
+    }
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
+  }
+  fail(422, unavailable);
+}
+
 async function route(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -268,6 +318,7 @@ async function route(request, env, ctx) {
 
   if (path === "/api/health" && method === "GET") return json({ ready: true });
   if (path === "/api/submissions" && method === "POST") return submit(request, env, ctx);
+  if (path === "/api/slides/export" && method === "POST") return exportSlides(request, env);
 
   const parcel = parcelNumber(path.match(/^\/api\/program\/([^/]+)$/)?.[1]);
   if (method === "GET" && (path === "/api/program" || parcel)) {
@@ -312,7 +363,7 @@ export default {
     }
     if (allowedOrigin) {
       response.headers.set("Access-Control-Allow-Origin", origin);
-      response.headers.set("Access-Control-Allow-Headers", "Content-Type, Range, X-Presentation-Code, X-Parcel, X-Presenter, X-File-Name, X-File-Size");
+      response.headers.set("Access-Control-Allow-Headers", "Content-Type, Range, X-Presentation-Code, X-Parcel, X-Presenter, X-File-Name, X-File-Size, X-Source-Link");
       response.headers.set("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Disposition");
       response.headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, DELETE, OPTIONS");
       response.headers.set("Access-Control-Max-Age", "600");

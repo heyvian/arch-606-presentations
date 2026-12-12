@@ -1,8 +1,8 @@
 # ARCH 606 Presentation Desk
 
-Students open the class link, choose a parcel from 1 to 14, enter their name, and upload one file or share a presentation link. The browser remembers both fields. A submission replaces the previous upload for that parcel, even when the name changes. The class link grants submission access. **Preview class presentation** uses the current shared uploads.
+Students open the class link, choose a parcel from 1 to 14, enter their name, and upload a deck or share its link. The desk uses a PDF for slide decks, one page per slide. Rehearsal shows the actual prepared file before submission. The browser remembers both fields. A submission replaces the previous upload for that parcel, even when the name changes. The class link grants submission access. **Preview class presentation** uses the current shared uploads.
 
-On the crit laptop, open the public **Present** link. **Start presentation** starts at parcel 9. The queue also supports starting at any parcel or at the break. Use **Refresh** to fetch new uploads. **Manage uploads** unlocks the host tools to copy the class link or delete a submission.
+On the crit laptop, open the public **Present** link. **Start presentation** starts at parcel 9. The queue also supports starting at any parcel or at the break. Use **Refresh** to fetch new uploads. **Manage uploads** unlocks deletion.
 
 The running order is 9, 8, 7, 6, 5, 4, 3, 2, break, 1, 14, 13, 12, 11, 10. Each parcel starts with a masterplan-style title card. The Next button or Right Arrow advances through PDF pages and the shared run. Videos and audio advance when playback finishes. Use **Next parcel** after finishing a third-party or desktop presentation. The break lasts until you continue.
 
@@ -11,11 +11,12 @@ Parcel 4 is a live Poly Nation Studio slot. Open your project in the Windows app
 | Format | Rehearsal and playback |
 | --- | --- |
 | PDF, images, video, audio | Browser viewer for device-supported codecs, with the original file available to download |
-| Canva, Google Slides, Google Drive, YouTube, Vimeo | Preview when sharing settings and the provider allow it, with an option to open the provider directly |
-| PowerPoint, Keynote, OpenDocument | Download the original and open it in the corresponding installed app to preserve animations, links, and embedded media |
-| Other presentation tools, including PowerPoint Online | Open the shared URL in its own viewer |
+| PowerPoint (.pptx, .pptm, .ppsx, .ppsm) | Converts in the browser into the same pages shown in rehearsal and the run |
+| Public Google Slides with PDF export enabled | Imports the source PDF export |
+| Other slide links and older desktop formats | Attach a PDF export if the link or file can’t be imported |
+| Standalone video, audio, and images | Plays in a single presentation slot |
 
-The file limit is 50 MB. For larger files, share a link which the crit laptop can access. Test run uses the selected local file or link and can be used before submitting.
+The prepared file limit is 50 MB. Rehearse the prepared slides to check fonts and layout. Static slide exports omit slide animations and embedded playback. Submit standalone media links directly if playback is important.
 
 ## Hosting
 
@@ -28,4 +29,4 @@ GitHub Pages serves the static app from `main:/docs`. The separate Sites worker 
 - Run `node scripts/build-worker.mjs SITE_PROJECT_ID` to package the Worker and its R2 binding manifest in `dist/`.
 - The Present link uses `?view=present`. The management link uses `?view=present#host=HOST_CODE`. The class link uses `#class=CLASS_CODE`. Keep the host link private.
 
-The title cards and break use the supplied Fifth City Master Plan. PDF playback vendors Mozilla PDF.js 5.7.284 under the Apache 2.0 license.
+The title cards and break use the supplied Fifth City Master Plan. PDF playback vendors Mozilla PDF.js 5.7.284 under the Apache 2.0 license. Local PowerPoint import uses pptx-browser 4.1.5 under the MIT license.

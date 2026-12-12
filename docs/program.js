@@ -149,7 +149,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
         if (source.open) {
           const original = document.createElement("a");
           original.className = "button";
-          original.textContent = "Open PDF in new tab";
+          original.textContent = "Open slides in new tab";
           original.href = source.open;
           original.target = "_blank";
           original.rel = "noopener noreferrer";
@@ -162,7 +162,16 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
           pdf = null;
           tools.replaceChildren();
           label(`Parcel ${parcel}`, "Next parcel");
-          showSource();
+          message("This slide file could not be opened here.");
+          if (source.open) {
+            const original = document.createElement("a");
+            original.className = "button";
+            original.textContent = "Open slide file";
+            original.href = source.open;
+            original.target = "_blank";
+            original.rel = "noopener noreferrer";
+            tools.append(original);
+          }
         });
       } else {
         showSource();
