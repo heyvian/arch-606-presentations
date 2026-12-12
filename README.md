@@ -28,4 +28,4 @@ GitHub Pages serves the static app from `main:/docs`. The separate Sites worker 
 - Run `node scripts/build-worker.mjs SITE_PROJECT_ID` to package the Worker and its R2 binding manifest in `dist/`.
 - The Present link uses `?view=present`. The management link uses `?view=present#host=HOST_CODE`. The class link uses `#class=CLASS_CODE`. Keep the host link private.
 
-The upload artwork, title cards, and break use the supplied Fifth City Master Plan. PDF playback vendors Mozilla PDF.js 5.7.284 under the Apache 2.0 license.
+The title cards and break use the supplied Fifth City Master Plan. PDF playback vendors Mozilla PDF.js 5.7.284 under the Apache 2.0 license.
