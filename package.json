@@ -1,0 +1,8 @@
+{
+  "name": "arch-606-presentations",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check docs/app.js && node --check docs/formats.js && node --check worker/index.js"
+  }
+}

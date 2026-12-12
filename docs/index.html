@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="description" content="Submit, rehearse, and present your ARCH 606 studio work.">
+  <meta name="color-scheme" content="light">
+  <title>ARCH 606 · Presentation Desk</title>
+  <link rel="icon" href="./assets/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="wordmark" href="./" data-view-link="submit" aria-label="ARCH 606 Presentation Desk">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span><strong>ARCH 606</strong><span>Presentation Desk</span></span>
+      </a>
+      <nav class="navigation" aria-label="Main navigation">
+        <a href="./" data-view-link="submit" aria-current="page">Submit</a>
+        <a href="?view=queue" data-view-link="queue">Host queue</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div id="submit-view">
+      <section class="hero" aria-labelledby="submit-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span aria-hidden="true"></span> Studio crit</p>
+          <h1 id="submit-title">Submit your<br>presentation.</h1>
+          <p>Upload a deck or share a link. Use the same name to replace it before the crit.</p>
+        </div>
+        <div class="hero-art"><img src="./assets/studio-masterplan.webp" alt="Studio masterplan with a teal river, orange street grid, and red rail alignment" width="1443" height="587"></div>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="panel submit-panel" aria-labelledby="form-title">
+          <div class="panel-heading">
+            <h2 id="form-title">Your submission</h2>
+          </div>
+          <form id="submission-form">
+            <div class="field">
+              <label for="presenter-name">Full name</label>
+              <input type="text" id="presenter-name" name="presenter" placeholder="e.g. Alex Chen" autocomplete="name" maxlength="100" required>
+            </div>
+
+            <fieldset class="source-picker">
+              <legend>Presentation</legend>
+              <div class="segmented">
+                <label><input type="radio" name="source" value="file" checked><span><i class="icon-file" aria-hidden="true"></i> Upload file</span></label>
+                <label><input type="radio" name="source" value="link"><span><i class="icon-link" aria-hidden="true"></i> Paste link</span></label>
+              </div>
+            </fieldset>
+
+            <div id="file-field">
+              <div id="drop-zone" class="drop-zone">
+                <span class="drop-icon" aria-hidden="true">↑</span>
+                <div class="drop-copy"><strong id="file-title">Drag and drop your presentation</strong><span id="file-detail">Up to 50 MB per file</span></div>
+                <label class="button compact" for="presentation-file">Choose file</label>
+                <input type="file" id="presentation-file" aria-label="Choose presentation file">
+              </div>
+              <p class="field-hint">PowerPoint, PDF, Keynote, OpenDocument, images, video and audio.</p>
+            </div>
+
+            <div id="link-field" class="field" hidden>
+              <label for="presentation-link">Presentation URL</label>
+              <input type="url" id="presentation-link" name="url" placeholder="https://" maxlength="2048" inputmode="url" disabled>
+              <p class="field-hint">Canva, Google Slides, PowerPoint Online, video, or another shared link. Check its sharing permissions for the host.</p>
+            </div>
+            <div class="form-actions">
+              <button class="button primary" id="submit-button" type="submit">Submit presentation</button>
+              <progress id="upload-progress" aria-label="Upload progress" max="100" hidden></progress>
+              <p id="submission-message" class="feedback" aria-live="polite" hidden></p>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel rehearsal-panel" aria-labelledby="test-title">
+          <div class="panel-heading">
+            <h2 id="test-title">Test run</h2>
+          </div>
+          <div id="rehearsal-stage" class="stage" aria-label="Rehearsal preview"></div>
+          <div id="rehearsal-actions" class="viewer-actions">
+            <button class="button" id="test-button" disabled>Preview presentation</button>
+          </div>
+          <p id="rehearsal-hint" class="field-hint">Try your slides, videos, and links here before you submit.</p>
+        </section>
+      </div>
+    </div>
+
+    <div id="queue-view" hidden>
+      <header class="queue-header">
+        <div><p class="eyebrow"><span aria-hidden="true"></span> Studio crit</p><h1>Host queue<span class="heading-period">.</span></h1>
+        <p>Choose a presenter to open their latest submission.</p></div>
+        <div class="queue-header-actions" id="queue-header-actions" hidden>
+          <button type="button" id="copy-invite" class="button">Copy class link</button>
+          <button type="button" id="lock-queue" class="button">Lock queue</button>
+        </div>
+      </header>
+      <section id="unlock-panel" class="panel unlock-panel" aria-labelledby="unlock-title">
+        <h2 id="unlock-title">Open the host queue</h2>
+        <form id="unlock-form" class="field">
+          <label for="host-code">Host code</label>
+          <div class="unlock-controls"><input type="password" id="host-code" placeholder="Enter host code" required autocomplete="current-password"><button class="button primary" id="unlock-button">Unlock</button></div>
+          <p id="unlock-message" aria-live="polite" class="feedback" hidden></p>
+        </form>
+      </section>
+      <div id="queue-workspace" class="workspace-grid queue-grid" hidden>
+        <section class="panel queue-panel" aria-labelledby="queue-title">
+          <div class="panel-heading queue-panel-heading"><h2 id="queue-title">Presenters</h2><button class="button compact" id="refresh-queue" type="button">Refresh</button></div>
+          <label class="sr-only" for="presenter-filter">Search presenters</label>
+          <input type="search" id="presenter-filter" placeholder="Search names">
+          <p id="queue-status" class="field-hint" aria-live="polite"></p>
+          <ul id="presenter-list" class="presenter-list" aria-label="Presenters"></ul>
+        </section>
+        <section class="panel host-panel" aria-labelledby="host-title">
+          <div class="panel-heading"><h2 id="host-title">Presentation</h2><span id="host-format" class="format" hidden></span></div>
+          <p id="host-details" class="host-details" hidden></p>
+          <div id="host-stage" class="stage" aria-label="Presentation display"></div>
+          <div id="host-viewer-actions" class="viewer-actions"></div>
+          <p id="host-hint" class="field-hint" hidden></p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <span>ARCH 606 <span class="footer-divider" aria-hidden="true">/</span> Studio crit</span>
+    <span>One submission per presenter</span>
+  </footer>
+</body>
+</html>
