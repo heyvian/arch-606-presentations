@@ -223,8 +223,10 @@ function selectFile(file) {
     setFeedback($("submission-message"));
   }
   $("file-title").textContent = selectedFile ? selectedFile.name : "Drag and drop your presentation";
-  $("file-detail").textContent = selectedFile ?
-    `${format.label} · ${fileSizeFormat.format(selectedFile.size / 1024 / 1024)} MB` : "Up to 50 MB per file";
+  const size = selectedFile?.size || 0;
+  const sizeText = size >= 1024 * 1024 ? `${fileSizeFormat.format(size / 1024 / 1024)} MB` :
+    size >= 1024 ? `${fileSizeFormat.format(size / 1024)} KB` : `${size} bytes`;
+  $("file-detail").textContent = selectedFile ? `${format.label} · ${sizeText}` : "Up to 50 MB per file";
   resetRehearsal();
   syncDraft();
 }
