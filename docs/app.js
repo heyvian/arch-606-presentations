@@ -1,9 +1,11 @@
-import { API_ORIGIN } from "./config.js";
-import { acceptedFiles, cleanName, fileFormat, linkFormat, MAX_FILE_SIZE, sharedLink } from "./formats.js";
+import { API_ORIGIN, STUDIO_SLOT } from "./config.js";
+import { createProgram } from "./program.js";
+import { acceptedFiles, cleanName, fileFormat, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js";
 
 const $ = (id) => document.getElementById(id);
 const form = $("submission-form");
 const nameInput = $("presenter-name");
+const parcelInput = $("presenter-parcel");
 const fileInput = $("presentation-file");
 const urlInput = $("presentation-link");
 const testButton = $("test-button");
@@ -23,6 +25,8 @@ let selectedPresenter = null;
 let queueRequest = 0;
 let selectionRequest = 0;
 let queueUnlocked = false;
+let queueLoaded = false;
+let managementOpen = false;
 
 function read(store, key) {
   try {
@@ -67,7 +71,7 @@ async function send(path, token, options = {}) {
   const response = await fetch(new URL(path, API_ORIGIN), {
     ...options,
     credentials: "omit",
-    headers: { ...options.headers, "X-Presentation-Code": token },
+    headers: { ...options.headers, ...(token ? { "X-Presentation-Code": token } : {}) },
   });
   if (response.status === 204) return null;
   const data = await response.json().catch(() => null);
@@ -80,13 +84,23 @@ async function send(path, token, options = {}) {
 }
 
 function showView() {
-  const isQueue = new URLSearchParams(location.search).get("view") === "queue";
+  if (program.isActive()) {
+    program.stop({ restoreFocus: false });
+    return;
+  }
+  const view = new URLSearchParams(location.search).get("view");
+  const isQueue = view === "queue" || view === "present";
   $("queue-view").hidden = !isQueue;
   $("submit-view").hidden = isQueue;
   $("return-to-submit").hidden = !isQueue;
+  $("upload-brand").hidden = isQueue;
+  $("upload-footer").hidden = isQueue;
+  document.body.dataset.view = isQueue ? "queue" : "submit";
+  document.title = isQueue ? "ARCH 606 · Presentation Queue" : "ARCH 606 · Presentation Desk";
   if (isQueue) {
     resetRehearsal();
     if (hostCode && !queueUnlocked) unlockQueue(hostCode);
+    else if (!queueLoaded) refreshQueue();
   } else if (selectedPresenter) {
     selectionRequest++;
     resetHostViewer();
@@ -141,7 +155,7 @@ function setHint(element, message = "") {
   element.hidden = !message;
 }
 
-function fillViewer(stage, actions, hint, source) {
+function fillViewer(stage, actions, hint, source, { showFullscreen = true, autoplay = false, onEnded } = {}) {
   const { viewer, src, open, original, download, filename } = source;
   const tags = { pdf: "iframe", embed: "iframe", image: "img", audio: "audio", video: "video" };
   const tag = tags[viewer];
@@ -158,13 +172,15 @@ function fillViewer(stage, actions, hint, source) {
       media.controls = true;
       media.preload = "metadata";
       media.playsInline = true;
+      media.autoplay = autoplay;
+      if (onEnded) media.addEventListener("ended", onEnded, { once: true });
     }
     media.addEventListener("error", () => {
       stagePlaceholder(stage, "This device could not preview the presentation.");
       setHint(hint, "Use the source or download the original file to try it in another player.");
     });
     stage.replaceChildren(media);
-    if (document.fullscreenEnabled) {
+    if (showFullscreen && document.fullscreenEnabled) {
       actions.append(makeButton("Full screen", async () => {
         try {
           if (document.fullscreenElement === stage) await document.exitFullscreen();
@@ -208,7 +224,7 @@ function syncDraft() {
   fileInput.disabled = linkMode;
   const hasSource = linkMode ? !!sharedLink(urlInput.value) : !!selectedFile;
   testButton.disabled = !hasSource;
-  $("submit-button").disabled = uploading || !hasSource || !cleanName(nameInput.value);
+  $("submit-button").disabled = uploading || !hasSource || !cleanName(nameInput.value) || !parcelNumber(parcelInput.value);
 }
 
 function selectFile(file) {
@@ -252,6 +268,12 @@ dropZone.addEventListener("drop", (event) => {
   else if (event.dataTransfer.files.length) selectFile(event.dataTransfer.files[0]);
 });
 
+for (let parcel = 1; parcel <= 14; parcel++) parcelInput.add(new Option(String(parcel), String(parcel)));
+parcelInput.value = String(parcelNumber(read("localStorage", "parcel")) ?? "");
+parcelInput.addEventListener("change", () => {
+  write("localStorage", "parcel", parcelInput.value);
+  syncDraft();
+});
 nameInput.value = read("localStorage", "presenter");
 nameInput.addEventListener("input", syncDraft);
 nameInput.addEventListener("change", () => write("localStorage", "presenter", cleanName(nameInput.value)));
@@ -319,6 +341,7 @@ form.addEventListener("submit", async (event) => {
   const submitButton = $("submit-button");
   if (submitButton.disabled) return;
   const name = cleanName(nameInput.value);
+  const parcel = parcelNumber(parcelInput.value);
   const message = $("submission-message");
   if (!classCode) {
     setFeedback(message, "Open the class upload link from your host to submit. You can still use Test run here.", true);
@@ -326,10 +349,10 @@ form.addEventListener("submit", async (event) => {
   }
   const file = selectedMode() === "file" ? selectedFile : null;
   const url = file ? null : sharedLink(urlInput.value);
-  if (!name || (!file && !url)) return;
+  if (!name || !parcel || (!file && !url)) return;
   const progress = $("upload-progress");
   const controls = [...form.elements].filter((control) => !control.disabled);
-  const headers = { "X-Presenter": encodeURIComponent(name) };
+  const headers = { "X-Presenter": encodeURIComponent(name), "X-Parcel": String(parcel) };
   uploading = true;
   controls.forEach((control) => { control.disabled = true; });
   submitButton.textContent = "Submitting…";
@@ -340,7 +363,8 @@ form.addEventListener("submit", async (event) => {
     const result = file ? await uploadFile(file, headers, progress) :
       await send("/api/submissions", classCode, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ url: url.href }) });
     write("localStorage", "presenter", result.presentation.name);
-    setFeedback(message, result.replaced ? `Updated the presentation for ${result.presentation.name}.` : `Submitted for ${result.presentation.name}.`);
+    write("localStorage", "parcel", String(result.presentation.parcel));
+    setFeedback(message, result.replaced ? `Updated parcel ${parcel} for ${result.presentation.name}.` : `Submitted parcel ${parcel} for ${result.presentation.name}.`);
   } catch (error) {
     setFeedback(message, errorMessage(error), true);
   } finally {
@@ -352,39 +376,64 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-function renderQueue() {
-  const list = $("presenter-list");
-  const focused = document.activeElement?.dataset.presenterId;
-  const filter = $("presenter-filter").value.trim().toLowerCase();
-  const shown = presenters.filter((item) => item.name.toLowerCase().includes(filter));
-  $("queue-status").textContent = shown.length ?
-    `${shown.length} ${shown.length === 1 ? "presenter" : "presenters"}` :
-    (filter ? "No matching presenters." : "No presentations submitted yet.");
-
-  const rows = shown.map((presentation) => {
-    const row = document.createElement("li");
-    const button = makeButton("", () => openPresenter(presentation.id));
-    button.className = "";
-    button.dataset.presenterId = presentation.id;
-    button.setAttribute("aria-pressed", String(presentation.id === selectedPresenter));
-    const label = document.createElement("span");
-    const name = document.createElement("strong");
-    name.textContent = presentation.name;
+function queueRow(parcel, presentation) {
+  const row = document.createElement("li");
+  const id = presentation?.id || `parcel-${parcel}`;
+  const button = makeButton("", () => openPresenter(id));
+  button.className = "";
+  button.dataset.presenterId = id;
+  button.setAttribute("aria-pressed", String(id === selectedPresenter));
+  const label = document.createElement("span");
+  label.className = "parcel-label";
+  const name = document.createElement("strong");
+  name.textContent = presentation?.name || "Awaiting upload";
+  label.append(name);
+  if (parcel) {
+    const number = document.createElement("span");
+    number.className = "parcel-number";
+    number.textContent = parcel;
+    number.setAttribute("aria-label", `Parcel ${parcel}`);
+    button.append(number);
+  }
+  button.append(label);
+  if (presentation) {
     const details = document.createElement("small");
     details.textContent = presentation.label;
-    label.append(name, details);
+    label.append(details);
     const chip = document.createElement("span");
     chip.className = "format";
     chip.textContent = presentation.format;
-    button.append(label, chip);
+    button.append(chip);
+  }
+  row.append(button);
+  return row;
+}
+
+function renderQueue() {
+  const list = $("presenter-list");
+  const legacy = $("legacy-list");
+  const focused = document.activeElement?.dataset.presenterId;
+  const byParcel = new Map(presenters.filter((item) => item.parcel).map((item) => [item.parcel, item]));
+  const earlier = presenters.filter((item) => !item.parcel);
+  $("queue-status").textContent = `${byParcel.size} uploaded · Parcel 4 has a live presentation`;
+
+  const rows = PARCEL_ORDER.map((parcel) => {
+    if (parcel !== "break") {
+      return queueRow(parcel, byParcel.get(parcel) || (parcel === STUDIO_SLOT.parcel ? STUDIO_SLOT : null));
+    }
+    const row = document.createElement("li");
+    row.className = "break-row";
+    const button = makeButton("Break", () => program.start("host", "break", button));
     row.append(button);
     return row;
   });
   list.replaceChildren(...rows);
-  if (focused) list.querySelector(`[data-presenter-id="${focused}"]`)?.focus();
+  legacy.replaceChildren(...earlier.map((presentation) => queueRow(null, presentation)));
+  $("legacy-submissions").hidden = !earlier.length;
+  if (focused) document.querySelector(`[data-presenter-id="${CSS.escape(focused)}"]`)?.focus();
 }
 
-function resetHostViewer(text = "Select a presenter to begin") {
+function resetHostViewer(text = "Select a parcel to begin") {
   selectedPresenter = null;
   $("host-title").textContent = "Presentation";
   $("host-format").hidden = true;
@@ -414,22 +463,42 @@ async function openPresenter(id, { focusDisplay = true } = {}) {
   hostActions.replaceChildren();
   setHint($("host-hint"));
   const picked = presenters.find((item) => item.id === id);
-  $("host-title").textContent = picked?.name || "Presentation";
+  const parcel = parcelNumber(picked?.parcel ?? id.replace(/^parcel-/, ""));
+  $("host-title").textContent = parcel ? `Parcel ${parcel}` : picked?.name || "Presentation";
   $("host-format").hidden = true;
   $("host-details").hidden = true;
   stagePlaceholder(hostStage, "Opening presentation…");
+  if (!picked && parcel) {
+    if (parcel === STUDIO_SLOT.parcel) {
+      $("host-details").textContent = `${STUDIO_SLOT.name} · ${STUDIO_SLOT.label}`;
+      $("host-details").hidden = false;
+      stagePlaceholder(hostStage, "Live presentation on the host’s computer");
+    } else {
+      stagePlaceholder(hostStage, "Awaiting upload");
+    }
+    const startHere = makeButton(`Present from parcel ${parcel}`, () => program.start("host", parcel, startHere), { primary: true });
+    hostActions.append(startHere);
+    return;
+  }
   try {
-    const record = await send(`/api/submissions/${id}`, hostCode);
+    const path = queueUnlocked ? `/api/submissions/${id}` : `/api/program/${parcel}`;
+    const record = await send(path, queueUnlocked ? hostCode : undefined);
     if (request !== selectionRequest) return;
-    $("host-title").textContent = record.name;
+    $("host-title").textContent = record.parcel ? `Parcel ${record.parcel} · ${record.name}` : record.name;
     $("host-format").textContent = record.format;
     $("host-format").hidden = false;
     $("host-details").textContent = `${record.label} · Updated ${dateFormat.format(new Date(record.updatedAt))}`;
     $("host-details").hidden = false;
     fillViewer(hostStage, hostActions, $("host-hint"), sourceFor(record));
-    const deleteButton = makeButton("Delete presentation", () => deletePresenter(record));
-    deleteButton.classList.add("delete-button");
-    hostActions.append(deleteButton);
+    if (record.parcel) {
+      const startHere = makeButton(`Present from parcel ${record.parcel}`, () => program.start("host", record.parcel, startHere), { primary: true });
+      hostActions.prepend(startHere);
+    }
+    if (queueUnlocked) {
+      const deleteButton = makeButton("Delete presentation", () => deletePresenter(record));
+      deleteButton.classList.add("delete-button");
+      hostActions.append(deleteButton);
+    }
     if (focusDisplay && window.matchMedia("(max-width: 680px)").matches) hostStage.scrollIntoView({ block: "center" });
   } catch (error) {
     if (request !== selectionRequest) return;
@@ -438,7 +507,8 @@ async function openPresenter(id, { focusDisplay = true } = {}) {
 }
 
 async function deletePresenter(record) {
-  if (!confirm(`Delete the presentation for ${record.name}?`)) return;
+  const label = record.parcel ? `parcel ${record.parcel} (${record.name})` : record.name;
+  if (!confirm(`Delete the presentation for ${label}?`)) return;
   const request = selectionRequest;
   try {
     await send(`/api/submissions/${record.id}`, hostCode, { method: "DELETE" });
@@ -452,16 +522,19 @@ async function deletePresenter(record) {
   }
 }
 
-function displayQueue() {
-  $("unlock-panel").hidden = queueUnlocked;
-  $("queue-workspace").hidden = !queueUnlocked;
-  $("queue-header-actions").hidden = !queueUnlocked;
+function displayManagement() {
+  $("unlock-panel").hidden = queueUnlocked || !managementOpen;
+  $("manage-uploads").hidden = queueUnlocked;
+  $("manage-uploads").setAttribute("aria-expanded", String(!queueUnlocked && managementOpen));
+  $("copy-invite").hidden = !queueUnlocked;
+  $("lock-queue").hidden = !queueUnlocked;
 }
 
 async function unlockQueue(token) {
   const request = ++queueRequest;
   const button = $("unlock-button");
   button.disabled = true;
+  $("refresh-queue").disabled = true;
   setFeedback($("unlock-message"));
   try {
     const data = await send("/api/submissions", token);
@@ -470,9 +543,12 @@ async function unlockQueue(token) {
     write("sessionStorage", "host-code", token);
     hostCodeInput.value = "";
     queueUnlocked = true;
+    queueLoaded = true;
+    managementOpen = false;
     presenters = data.presentations.sort((a, b) => a.name.localeCompare(b.name));
-    displayQueue();
+    displayManagement();
     renderQueue();
+    if (selectedPresenter) openPresenter(selectedPresenter, { focusDisplay: false });
   } catch (error) {
     if (request !== queueRequest) return;
     setFeedback($("unlock-message"), errorMessage(error), true);
@@ -480,8 +556,12 @@ async function unlockQueue(token) {
       hostCode = "";
       write("sessionStorage", "host-code", "");
     }
+    managementOpen = true;
+    displayManagement();
+    if (!queueLoaded) refreshQueue();
   } finally {
-    if (request === queueRequest) button.disabled = false;
+    button.disabled = false;
+    if (request === queueRequest) $("refresh-queue").disabled = false;
   }
 }
 
@@ -490,8 +570,9 @@ async function refreshQueue() {
   const button = $("refresh-queue");
   button.disabled = true;
   try {
-    const data = await send("/api/submissions", hostCode);
+    const data = await send(queueUnlocked ? "/api/submissions" : "/api/program", queueUnlocked ? hostCode : undefined);
     if (request !== queueRequest) return;
+    queueLoaded = true;
     const previous = presenters.find((item) => item.id === selectedPresenter);
     presenters = data.presentations.sort((a, b) => a.name.localeCompare(b.name));
     const current = presenters.find((item) => item.id === selectedPresenter);
@@ -508,11 +589,15 @@ async function refreshQueue() {
   }
 }
 
+$("manage-uploads").addEventListener("click", () => {
+  managementOpen = !managementOpen;
+  displayManagement();
+  if (managementOpen) hostCodeInput.focus();
+});
 $("unlock-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (hostCodeInput.value.trim()) unlockQueue(hostCodeInput.value.trim());
 });
-$("presenter-filter").addEventListener("input", renderQueue);
 $("refresh-queue").addEventListener("click", refreshQueue);
 $("lock-queue").addEventListener("click", () => {
   hostCode = "";
@@ -520,12 +605,13 @@ $("lock-queue").addEventListener("click", () => {
   queueRequest++;
   selectionRequest++;
   queueUnlocked = false;
-  presenters = [];
+  managementOpen = false;
+  presenters = presenters.filter((item) => item.parcel);
   resetHostViewer();
   renderQueue();
-  displayQueue();
-  $("refresh-queue").disabled = false;
-  hostCodeInput.focus();
+  displayManagement();
+  refreshQueue();
+  $("manage-uploads").focus();
 });
 $("copy-invite").addEventListener("click", async () => {
   const button = $("copy-invite");
@@ -547,6 +633,35 @@ $("copy-invite").addEventListener("click", async () => {
     setTimeout(() => { button.textContent = "Copy class link"; }, 2200);
   }
 });
+
+const program = createProgram({
+  async getProgram() {
+    const data = await send("/api/program");
+    return data.presentations;
+  },
+  getPresentation: (parcel) => send(`/api/program/${parcel}`),
+  sourceFor,
+  fillViewer,
+  errorMessage,
+  setVisible(visible) {
+    document.querySelector(".page").hidden = visible;
+    document.querySelector(".site-header").hidden = visible;
+    if (visible) {
+      resetRehearsal();
+      selectionRequest++;
+      hostStage.replaceChildren();
+      $("upload-footer").hidden = true;
+      document.body.dataset.view = "program";
+      document.title = "ARCH 606 · Presentation";
+    } else {
+      showView();
+      if (selectedPresenter) openPresenter(selectedPresenter, { focusDisplay: false });
+    }
+  },
+});
+
+$("start-program").addEventListener("click", (event) => program.start("host", PARCEL_ORDER[0], event.currentTarget));
+$("preview-program").addEventListener("click", (event) => program.start("class", PARCEL_ORDER[0], event.currentTarget));
 
 resetRehearsal();
 resetHostViewer();

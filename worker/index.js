@@ -1,4 +1,4 @@
-import { cleanName, fileFormat, linkFormat, MAX_FILE_SIZE, sharedLink } from "../docs/formats.js";
+import { cleanName, fileFormat, linkFormat, MAX_FILE_SIZE, parcelNumber, sharedLink } from "../docs/formats.js";
 
 const REQUIRED_SECRETS = ["CLASS_CODE", "HOST_CODE"];
 const ID = /^[a-f0-9]{64}$/;
@@ -77,7 +77,7 @@ async function readSmallJson(request) {
 
 function publicRecord(record) {
   const { id, name, kind, label, format, updatedAt } = record;
-  return { id, name, kind, label, format, updatedAt };
+  return { id, parcel: parcelNumber(record.parcel), name, kind, label, format, updatedAt };
 }
 
 async function readRecord(store, id) {
@@ -93,11 +93,11 @@ async function updateRecord(store, id, update) {
     const next = update(previous.record);
     const written = await store.put(key, JSON.stringify(next), {
       onlyIf: previous.version ? { etagMatches: previous.version } : { etagDoesNotMatch: "*" },
-      customMetadata: next.deleted ? { deleted: "true" } : publicRecord(next),
+      customMetadata: next.deleted ? { deleted: "true" } : { ...publicRecord(next), parcel: String(next.parcel) },
     });
     if (written) return { previous: previous.record, next };
   }
-  fail(409, "This presenter is being updated. Try again.");
+  fail(409, "This parcel is being updated. Try again.");
 }
 
 function removeAsset(ctx, store, record) {
@@ -128,11 +128,13 @@ async function saveUpload(request, store, label, format) {
 
 async function submit(request, env, ctx) {
   await authorize(request, env.CLASS_CODE, "Open the class upload link from your host to submit.");
+  const parcel = parcelNumber(request.headers.get("X-Parcel"));
+  if (!parcel) fail(400, "Choose a parcel number from 1 to 14. If you do not see the parcel field, refresh the page.");
   const name = cleanName(decodedHeader(request, "X-Presenter"));
   if (!name || name.length > 100 || /[\p{Cc}\p{Cf}]/u.test(name)) fail(400, "Enter a full name of up to 100 characters.");
 
   const store = env.BUCKET;
-  const id = await sha256(name.toLowerCase());
+  const id = `parcel-${parcel}`;
   let presentation;
   if (request.headers.has("X-File-Name")) {
     const label = decodedHeader(request, "X-File-Name");
@@ -154,6 +156,7 @@ async function submit(request, env, ctx) {
     const { previous, next } = await updateRecord(store, id, () => ({
       ...presentation,
       id,
+      parcel,
       name,
       updatedAt: new Date().toISOString(),
     }));
@@ -165,11 +168,11 @@ async function submit(request, env, ctx) {
   }
 }
 
-async function listPresentations(store) {
+async function listPresentations(store, prefix = "presenters/") {
   const presentations = [];
   let cursor;
   do {
-    const page = await store.list({ prefix: "presenters/", include: ["customMetadata"], cursor });
+    const page = await store.list({ prefix, include: ["customMetadata"], cursor });
     for (const object of page.objects) {
       const info = object.customMetadata;
       if (info?.id && !info.deleted) presentations.push(publicRecord(info));
@@ -266,16 +269,22 @@ async function route(request, env, ctx) {
   if (path === "/api/health" && method === "GET") return json({ ready: true });
   if (path === "/api/submissions" && method === "POST") return submit(request, env, ctx);
 
+  const parcel = parcelNumber(path.match(/^\/api\/program\/([^/]+)$/)?.[1]);
+  if (method === "GET" && (path === "/api/program" || parcel)) {
+    return parcel ? getPresentation(env, `parcel-${parcel}`) : listPresentations(env.BUCKET, "presenters/parcel-");
+  }
+
   const [, asset, mode, expiry, proof] = path.match(/^\/api\/assets\/([^/]+)\/(inline|download)(?:\/(\d+)\/([a-f0-9]+))?$/) || [];
   if (ASSET.test(asset || "") && (method === "GET" || method === "HEAD")) return serveAsset(request, env, asset, mode, expiry, proof);
 
   const [, id] = path.match(/^\/api\/submissions\/([^/]+)$/) || [];
-  if (path === "/api/submissions" || path === "/api/invite" || ID.test(id || "")) {
+  const validId = ID.test(id || "") || (id?.startsWith("parcel-") && parcelNumber(id.slice(7)));
+  if (path === "/api/submissions" || path === "/api/invite" || validId) {
     await authorize(request, env.HOST_CODE, "Enter the host code to open the queue.");
     if (path === "/api/invite" && method === "GET") return json({ classCode: env.CLASS_CODE });
     if (path === "/api/submissions" && method === "GET") return listPresentations(env.BUCKET);
-    if (ID.test(id || "") && method === "GET") return getPresentation(env, id);
-    if (ID.test(id || "") && method === "DELETE") return deletePresentation(env, ctx, id);
+    if (validId && method === "GET") return getPresentation(env, id);
+    if (validId && method === "DELETE") return deletePresentation(env, ctx, id);
   }
 
   fail(404, "This address does not exist.");
@@ -303,7 +312,8 @@ export default {
     }
     if (allowedOrigin) {
       response.headers.set("Access-Control-Allow-Origin", origin);
-      response.headers.set("Access-Control-Allow-Headers", "Content-Type, X-Presentation-Code, X-Presenter, X-File-Name, X-File-Size");
+      response.headers.set("Access-Control-Allow-Headers", "Content-Type, Range, X-Presentation-Code, X-Parcel, X-Presenter, X-File-Name, X-File-Size");
+      response.headers.set("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Disposition");
       response.headers.set("Access-Control-Allow-Methods", "GET, HEAD, POST, DELETE, OPTIONS");
       response.headers.set("Access-Control-Max-Age", "600");
       response.headers.set("Vary", "Origin");

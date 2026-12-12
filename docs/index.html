@@ -10,16 +10,17 @@
   <link rel="icon" href="./assets/favicon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./program.css">
   <script type="module" src="./app.js"></script>
 </head>
-<body>
+<body data-view="submit">
   <header class="site-header">
     <div class="header-inner">
-      <a class="wordmark" href="./" data-view-link="submit" aria-label="ARCH 606 Presentation Desk">
-        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span><strong>ARCH 606</strong><span>Presentation Desk</span></span>
+      <a class="wordmark" id="upload-brand" href="./" data-view-link="submit" aria-label="Dr. FixBoi’s ARCH 606 Presentation Desk">
+        <img src="./assets/fixboi.png" alt="" width="38" height="38">
+        <span>Dr. FixBoi’s <strong>Presentation Desk</strong></span>
       </a>
       <a class="return-link" id="return-to-submit" href="./" data-view-link="submit" hidden>Class submission</a>
     </div>
@@ -29,9 +30,9 @@
     <div id="submit-view">
       <div class="studio-intro">
         <section class="hero-copy" aria-labelledby="submit-title">
-          <p class="eyebrow"><span aria-hidden="true"></span> Studio crit</p>
+          <p class="eyebrow"><span aria-hidden="true">✳</span> ARCH 606 Studio Crit</p>
           <h1 id="submit-title">Submit your<br><em>presentation.</em></h1>
-          <p>Upload a deck or share a link. Use the same name to replace it before the crit.</p>
+          <p>Upload a deck or share a link. A new submission replaces the previous one for your parcel.</p>
         </section>
         <figure class="hero-art">
           <div class="atlas-disc" aria-hidden="true"></div>
@@ -43,7 +44,7 @@
         <nav class="section-index" aria-label="Presentation desk">
           <a href="#upload">Submit a presentation</a>
           <a href="#rehearsal">Test run</a>
-          <a href="?view=queue" data-view-link="queue">Host queue</a>
+          <a href="?view=present" data-view-link="queue">Present</a>
         </nav>
       </div>
 
@@ -51,11 +52,21 @@
         <section class="panel submit-panel" id="upload" aria-labelledby="form-title">
           <div class="panel-heading">
             <h2 id="form-title">Your submission</h2>
+            <button class="button compact" id="preview-program" type="button">Preview class presentation</button>
           </div>
+          <p class="deadline"><strong>Absolute latest upload</strong> <time datetime="2026-12-15T08:15:00-07:00">Tuesday, December 15 at 8:15 a.m. MT</time></p>
           <form id="submission-form">
-            <div class="field">
-              <label for="presenter-name">Full name</label>
-              <input type="text" id="presenter-name" name="presenter" placeholder="e.g. Alex Chen" autocomplete="name" maxlength="100" required>
+            <div class="submission-fields">
+              <div class="field">
+                <label for="presenter-parcel">Parcel number</label>
+                <select id="presenter-parcel" name="parcel" required>
+                  <option value="">Select a parcel</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="presenter-name">Full name</label>
+                <input type="text" id="presenter-name" name="presenter" placeholder="e.g. Alex Chen" autocomplete="name" maxlength="100" required>
+              </div>
             </div>
 
             <fieldset class="source-picker">
@@ -104,28 +115,32 @@
 
     <div id="queue-view" hidden>
       <header class="queue-header">
-        <div><p class="eyebrow"><span aria-hidden="true"></span> Studio crit</p><h1>Host <em>queue<span class="heading-period">.</span></em></h1>
-        <p>Choose a presenter to open their latest submission.</p></div>
-        <div class="queue-header-actions" id="queue-header-actions" hidden>
-          <button type="button" id="copy-invite" class="button">Copy class link</button>
-          <button type="button" id="lock-queue" class="button">Lock queue</button>
+        <div><h1>Presentation queue</h1><p>Choose a parcel or start the full run.</p></div>
+        <div class="queue-header-actions" id="queue-header-actions">
+          <button type="button" id="start-program" class="button primary">Start presentation</button>
+          <button type="button" id="manage-uploads" class="button" aria-controls="unlock-panel" aria-expanded="false">Manage uploads</button>
+          <button type="button" id="copy-invite" class="button" hidden>Copy class link</button>
+          <button type="button" id="lock-queue" class="button" hidden>Lock management</button>
         </div>
       </header>
-      <section id="unlock-panel" class="panel unlock-panel" aria-labelledby="unlock-title">
-        <h2 id="unlock-title">Open the host queue</h2>
+      <section id="unlock-panel" class="panel unlock-panel" aria-labelledby="unlock-title" hidden>
+        <h2 id="unlock-title">Manage uploads</h2>
         <form id="unlock-form" class="field">
           <label for="host-code">Host code</label>
           <div class="unlock-controls"><input type="password" id="host-code" placeholder="Enter host code" required autocomplete="current-password"><button class="button primary" id="unlock-button">Unlock</button></div>
           <p id="unlock-message" aria-live="polite" class="feedback" hidden></p>
         </form>
       </section>
-      <div id="queue-workspace" class="workspace-grid queue-grid" hidden>
+      <div id="queue-workspace" class="workspace-grid queue-grid">
         <section class="panel queue-panel" aria-labelledby="queue-title">
-          <div class="panel-heading queue-panel-heading"><h2 id="queue-title">Presenters</h2><button class="button compact" id="refresh-queue" type="button">Refresh</button></div>
-          <label class="sr-only" for="presenter-filter">Search presenters</label>
-          <input type="search" id="presenter-filter" placeholder="Search names">
+          <div class="panel-heading queue-panel-heading"><h2 id="queue-title">Running order</h2><button class="button compact" id="refresh-queue" type="button">Refresh</button></div>
           <p id="queue-status" class="field-hint" aria-live="polite"></p>
-          <ul id="presenter-list" class="presenter-list" aria-label="Presenters"></ul>
+          <ol id="presenter-list" class="presenter-list" aria-label="Parcel order"></ol>
+          <div id="legacy-submissions" hidden>
+            <h3>Earlier submissions</h3>
+            <p class="field-hint">These uploads can still be opened here. To include one in the run, resubmit it with a parcel number.</p>
+            <ul id="legacy-list" class="presenter-list" aria-label="Submissions without a parcel"></ul>
+          </div>
         </section>
         <section class="panel host-panel" aria-labelledby="host-title">
           <div class="panel-heading"><h2 id="host-title">Presentation</h2><span id="host-format" class="format" hidden></span></div>
@@ -137,9 +152,27 @@
       </div>
     </div>
   </main>
-  <footer class="site-footer">
+  <footer class="site-footer" id="upload-footer">
     <span>ARCH 606 <span class="footer-divider" aria-hidden="true">/</span> Studio crit</span>
-    <span>One submission per presenter</span>
+    <span>One submission per parcel</span>
   </footer>
+  <section class="program" id="program" aria-label="Studio crit presentation" hidden>
+    <div class="program-screen">
+      <div id="program-stage" class="program-stage" role="region" aria-label="Current slide" tabindex="-1"></div>
+      <div id="program-tools" class="program-tools"></div>
+      <p id="program-hint" class="program-hint" aria-live="polite" hidden></p>
+    </div>
+    <nav class="program-controls" aria-label="Presentation controls">
+      <div class="program-control-group">
+        <button id="program-exit" type="button">Exit</button>
+        <button id="program-fullscreen" type="button" hidden>Full screen</button>
+      </div>
+      <p id="program-position" aria-live="polite"></p>
+      <div class="program-control-group">
+        <button id="program-back" type="button">Previous</button>
+        <button id="program-next" type="button">Next</button>
+      </div>
+    </nav>
+  </section>
 </body>
 </html>
