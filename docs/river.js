@@ -1,4 +1,4 @@
-import { createRiverTraffic, drawMapLife } from "./break-life.js?v=centre-island";
+import { createRiverTraffic, drawMapLife } from "./break-life.js?v=upstream";
 import { createIslandLife, drawCityTraffic } from "./break-city.js?v=centre-island";
 
 // Coordinates follow the waterways in the supplied masterplan, from west to east.

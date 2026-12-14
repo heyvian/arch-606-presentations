@@ -153,7 +153,7 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
     { draw: kayak, channel: main, length: 11, progress: .23, pace: 16, lane: 17, color: "#f5dd72" },
     { draw: canoe, channel: main, length: 16, progress: .41, pace: 15, lane: -14, color: "#f6a165" },
     { draw: canoe, channel: inner, length: 14, progress: .52, pace: 10, lane: 1, color: "#eaa462" },
-    { draw: fireboat, channel: main, length: 19, progress: .16, pace: 34, lane: 1 },
+    { draw: fireboat, channel: main, length: 19, progress: .16, pace: 34, upstreamPace: 27, travel: 1, lane: 1 },
     { draw: beaver, channel: south, length: 8, progress: .34, pace: 6, lane: -1.7 },
     { draw: beaver, channel: main, length: 8, progress: .55, pace: 5, lane: 21 },
     { draw: ogopogo, channel: main, length: 28, progress: .63, pace: 12, lane: -5 },
@@ -165,24 +165,35 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
     previous = time;
     const positions = riders.map((rider) => {
       const { channel, draw, length, pace, lane, color } = rider;
-      const distance = rider.progress * channel.length;
       const margin = length;
       if (move) {
+        const travel = rider.travel ?? 1;
         const front = riders.find((other) => {
-          const gap = (other.progress - rider.progress) * channel.length;
-          return other.channel === channel && Math.abs(other.lane - lane) < 5 && gap > 0 && gap < length + 12;
+          const gap = (other.progress - rider.progress) * channel.length * travel;
+          return other.channel === channel && (other.travel ?? 1) === travel
+            && Math.abs(other.lane - lane) < 5 && gap > 0 && gap < length + 12;
         });
-        const adjustedPace = front ? Math.min(pace, front.pace * .85) : pace;
+        const cruisePace = travel < 0 ? rider.upstreamPace : pace;
+        const adjustedPace = front ? Math.min(cruisePace, front.pace * .85) : cruisePace;
         const speed = adjustedPace * (1 + .15 * Math.sin(time * 1.4 + lane));
         rider.speed ??= pace;
         rider.speed += (speed - rider.speed) * (1 - Math.exp(-1.8 * dt));
-        rider.progress = (rider.progress + dt * rider.speed / channel.length) % 1;
+        const next = rider.progress + travel * dt * rider.speed / channel.length;
+        if (draw === fireboat && (next >= 1 || next < 0)) {
+          // Turn around at the map edge while the fireboat is faded out.
+          rider.travel = -travel;
+          rider.progress = next >= 1 ? 2 - next : -next;
+        } else {
+          rider.progress = next % 1;
+        }
       }
+      const distance = rider.progress * channel.length;
       const visibility = draw === ogopogo ? Math.max(0, Math.cos((time - 2) / 2.6)) ** 2 : 1;
       const edgeFade = Math.min(1, distance / margin, (channel.length - distance) / margin);
       const sway = Math.sin(time * .85 + lane) * (channel === main ? 2.6 : .65);
-      const pose = pointOnChannel(channel, distance, lane + sway);
-      const [x, y, direction] = pose;
+      const [x, y, downstreamHeading] = pointOnChannel(channel, distance, lane + sway);
+      const direction = rider.travel === -1 ? downstreamHeading + Math.PI : downstreamHeading;
+      const pose = [x, y, direction];
       ctx.save();
       ctx.globalAlpha *= visibility * edgeFade;
       ctx.translate(x, y);
@@ -241,42 +252,77 @@ function bird(ctx, x, y, direction, wingspan, beat, plumage) {
   ctx.restore();
 }
 
-function geese(ctx, time, origin, phase, speed, direction, slant, count) {
-  const progress = (phase + time * speed) % 790;
-  const y = 317 + direction * (progress - 395);
-  const x = origin + (y - 317) * slant + 14 * Math.sin(y / 97);
-  const heading = Math.atan2(direction, direction * (slant + 14 / 97 * Math.cos(y / 97)));
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(heading);
-  for (let index = 0; index < count; index++) {
-    const rank = Math.ceil(index / 2);
-    const side = index % 2 ? -1 : 1;
-    const drift = Math.sin(time * .8 + index) * 1.1;
-    bird(ctx, -rank * 7.1 + drift, side * rank * 4.7 + drift, drift * .025, 3.4, time * 5.4 + index * .9, "goose");
-  }
-  ctx.restore();
+const gooseRoutes = [
+  { origin: 250, phase: 221, speed: 21, direction: 1, slant: .25 },
+  { origin: 550, phase: 256, speed: 17, direction: -1, slant: -.17 },
+  { origin: 815, phase: 445, speed: 24, direction: 1, slant: .21 },
+];
+
+function flockVariation(flight, feature) {
+  const value = Math.sin((flight + 1) * 12.9898 + feature * 78.233) * 43758.5453;
+  return value - Math.floor(value);
 }
 
-function bankBirds(ctx, time) {
-  for (let index = 0; index < 5; index++) {
-    const phase = (time * (.53 + index * .055) + 1.7 * index) % (Math.PI * 2);
-    const reach = 24 + index * 7;
-    const x = 275 + index * 82 + Math.sin(phase) * reach;
-    const y = 334 + index * 26 + Math.sin(phase * 2) * 8;
-    const angle = Math.atan2(16 * Math.cos(phase * 2), reach * Math.cos(phase));
-    bird(ctx, x, y, angle, 2.5, time * 10 + index * 2, "magpie");
+function geese(ctx, time) {
+  for (const [route, { origin, phase, speed, direction, slant }] of gooseRoutes.entries()) {
+    const travelled = phase + time * speed;
+    const flight = Math.floor(travelled / 790) * gooseRoutes.length + route;
+    const y = 317 + direction * (travelled % 790 - 395);
+    const x = origin + (y - 317) * slant + 14 * Math.sin(y / 97);
+    const heading = Math.atan2(direction, direction * (slant + 14 / 97 * Math.cos(y / 97)));
+    const left = 2 + Math.floor(flockVariation(flight, 0) * 6);
+    const symmetric = flockVariation(flight, 1) < .48;
+    const right = symmetric ? left : 1 + (left + Math.floor(flockVariation(flight, 2) * 6)) % 7;
+    const depth = 5.6 + flockVariation(flight, 3) * 3.1;
+    const spread = 3.5 + flockVariation(flight, 4) * 2.5;
+    const rightSpread = symmetric ? spread : spread * (.72 + flockVariation(flight, 5) * .65);
+    const beat = time * 5.4 + route;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(heading);
+    bird(ctx, 0, 0, 0, 3.4, beat, "goose");
+    for (const [side, length, spacing] of [[-1, left, spread], [1, right, rightSpread]]) {
+      for (let rank = 1; rank <= length; rank++) {
+        const drift = Math.sin(time * .8 + rank * 1.5 + side) * 1.1;
+        bird(ctx, -rank * depth + drift, side * rank * spacing + drift,
+          drift * .025, 3.4, beat + rank * .9 + side, "goose");
+      }
+    }
+    ctx.restore();
   }
 }
+
+const magpieFlocks = [[270, 331, 32, 8, 3, .53], [453, 358, 40, 12, 2, .43],
+  [655, 352, 42, 12, 4, .42], [823, 372, 29, 10, 3, .49]];
+
+function magpies(ctx, time) {
+  for (const [flock, [cx, cy, span, rise, count, pace]] of magpieFlocks.entries()) {
+    for (let index = 0; index < count; index++) {
+      const phase = time * pace + flock * 1.7 + index * .25;
+      const reach = span + index * 3;
+      const climb = rise + index * 1.8;
+      const x = cx + Math.sin(phase) * reach;
+      const y = cy + Math.sin(phase * 2) * climb;
+      const angle = Math.atan2(2 * climb * Math.cos(phase * 2), reach * Math.cos(phase));
+      bird(ctx, x, y, angle, 2.5, time * 10 + index * 2, "magpie");
+    }
+  }
+}
+
+const ravenFlocks = [[239, 152, 32, 16, 4, .18], [742, 165, 39, 18, 7, .22],
+  [634, 477, 45, 21, 5, .25]];
 
 function ravens(ctx, time) {
-  for (let index = 0; index < 7; index++) {
-    const phase = time * .22 + index * .45;
-    const radius = 39 + 7 * Math.sin(index * 2.4);
-    const x = 742 + Math.cos(phase) * radius + 13 * Math.sin(time * .3);
-    const y = 165 + Math.sin(phase) * (18 + index * 2);
-    const heading = Math.atan2(Math.cos(phase) * (18 + index * 2), -Math.sin(phase) * radius);
-    bird(ctx, x, y, heading, 3.25, time * 4.3 + index * 2.1, "raven");
+  for (const [flock, [cx, cy, reach, rise, count, pace]] of ravenFlocks.entries()) {
+    for (let index = 0; index < count; index++) {
+      const phase = time * pace + flock * 1.72 + index * .45;
+      const radius = reach + 7 * Math.sin(index * 2.4);
+      const climb = rise + index * 2;
+      const x = cx + Math.cos(phase) * radius + 13 * Math.sin(time * .3 + flock);
+      const y = cy + Math.sin(phase) * climb;
+      const heading = Math.atan2(Math.cos(phase) * climb, -Math.sin(phase) * radius);
+      bird(ctx, x, y, heading, 3.25, time * 4.3 + index * 2.1, "raven");
+    }
   }
 }
 
@@ -332,10 +378,8 @@ export function drawMapLife(ctx, time) {
   ctx.beginPath();
   ctx.rect(22, 54, 936, 526);
   ctx.clip();
-  geese(ctx, time, 250, 221, 21, 1, .25, 9);
-  geese(ctx, time, 550, 256, 17, -1, -.17, 7);
-  geese(ctx, time, 815, 445, 24, 1, .21, 7);
-  bankBirds(ctx, time);
+  geese(ctx, time);
+  magpies(ctx, time);
   ravens(ctx, time);
   gulls(ctx, time);
 

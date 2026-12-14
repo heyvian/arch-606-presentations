@@ -1,7 +1,7 @@
 import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
-import { startRiver } from "./river.js?v=centre-island";
+import { startRiver } from "./river.js?v=upstream";
 import { startStudioLink } from "./studio-link.js?v=studio-viewport";
 
 export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
@@ -66,14 +66,9 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     art.alt = "";
     caption.append(heading);
     const presenter = document.createElement("p");
-    if (name) {
-      presenter.textContent = name;
-      caption.append(presenter);
-    } else {
-      presenter.className = "no-submission";
-      presenter.textContent = "Awaiting submission";
-      card.append(presenter);
-    }
+    presenter.textContent = name || "Awaiting submission";
+    if (!name) presenter.className = "no-submission";
+    caption.append(presenter);
     card.append(art, caption);
     stage.replaceChildren(card);
   }
@@ -81,20 +76,18 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
   function showBreak() {
     const map = document.createElement("article");
     const heading = document.createElement("h2");
-    const viewport = document.createElement("div");
     const frame = document.createElement("div");
     const art = new Image();
     const water = document.createElement("canvas");
     map.className = "program-map";
+    heading.className = "sr-only";
     heading.textContent = "Break";
-    viewport.className = "program-map-viewport";
     frame.className = "program-map-frame";
     art.src = "./assets/break-masterplan.webp?v=centre-island";
     art.alt = "Masterplan showing the river, canals, and proposed street and rail alignments";
     water.setAttribute("aria-hidden", "true");
     frame.append(art, water);
-    viewport.append(frame);
-    map.append(heading, viewport);
+    map.append(heading, frame);
     stage.replaceChildren(map);
     stopRiver = startRiver(water);
   }
