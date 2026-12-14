@@ -1,5 +1,5 @@
-import { createRiverTraffic, drawMapLife } from "./break-life.js?v=west-village";
-import { drawIslandLife, drawCityTraffic } from "./break-city.js?v=west-village";
+import { createRiverTraffic, drawMapLife } from "./break-life.js?v=illustrated-activity";
+import { drawIslandLife, drawCityTraffic } from "./break-city.js?v=illustrated-activity";
 
 // Coordinates follow the waterways in the supplied masterplan, from west to east.
 const MAIN_CHANNEL = [[19, 286], [84, 305], [151, 297], [212, 275], [270, 245], [310, 234],
@@ -97,10 +97,10 @@ export function startRiver(canvas) {
     ctx.lineWidth = 1.3;
     ctx.lineCap = "round";
     if (move) for (const channel of currents) drawCurrent(ctx, channel, elapsed);
-    drawTraffic(ctx, elapsed, move);
     ctx.globalCompositeOperation = "destination-in";
     ctx.drawImage(mask, 0, 0, mapWidth, mapHeight);
     ctx.globalCompositeOperation = "source-over";
+    drawTraffic(ctx, elapsed, move);
     drawCityTraffic(ctx, elapsed);
     drawIslandLife(ctx, elapsed);
     drawMapLife(ctx, elapsed);

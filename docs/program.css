@@ -39,7 +39,8 @@ body[data-view="program"] { overflow: hidden; background: #171a19; }
 .program-card .title-caption p { margin-top: min(1.2cqw, 2cqh); font-size: clamp(.82rem, min(2.25cqw, 4.5cqh), 2.05rem); font-weight: 500; overflow-wrap: anywhere; }
 .program-card .title-caption .no-submission { color: #4f605b; font-size: clamp(.78rem, min(1.75cqw, 3.5cqh), 1.25rem); }
 .program-map {
-  --drawing-width: 934.4;
+  --drawing-left: 73.5;
+  --drawing-width: 833;
   --drawing-height: 526;
   position: relative;
   width: 100%;
@@ -68,13 +69,15 @@ body[data-view="program"] { overflow: hidden; background: #171a19; }
   transform: translateY(-50%);
   overflow: hidden;
 }
-/* Keep both layers aligned to the West Village drawing bounds inside the PDF margins. */
+/* Keep the tighter West Village crop registered across the artwork and its animation. */
 .program-map-frame > img, .program-map-frame > canvas {
   position: absolute;
-  top: calc(-54 / var(--drawing-height) * 100%);
-  left: calc(-22.8 / var(--drawing-width) * 100%);
+  top: 50%;
+  left: calc(-1 * var(--drawing-left) / var(--drawing-width) * 100%);
   width: calc(980 / var(--drawing-width) * 100%);
-  height: calc(634 / var(--drawing-height) * 100%);
+  height: auto;
+  aspect-ratio: 980 / 634;
+  transform: translateY(-47%);
   max-width: none;
 }
 .program-map-frame > canvas { pointer-events: none; }

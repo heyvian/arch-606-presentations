@@ -1,4 +1,4 @@
-import { pixelsPerMetre } from "./break-life.js?v=west-village";
+import { activityScale, pixelsPerMetre } from "./break-life.js?v=illustrated-activity";
 
 // The two rail centerlines and the Crowchild approaches are traced from the masterplan.
 const upperTrack = [[22, 575], [70, 561], [120, 539], [170, 511.4], [220, 480.8],
@@ -91,8 +91,11 @@ function trainCar(ctx, path, distance) {
   const [x, y, direction] = poseAt(path, distance, 4.5);
   ctx.translate(x, y);
   ctx.rotate(direction);
+  ctx.scale(activityScale, activityScale);
   ctx.fillStyle = "#104f83";
   ctx.fillRect(-4.4, -1.35 * pixelsPerMetre, 8.8, 2.7 * pixelsPerMetre);
+  ctx.fillStyle = "#abd7e0";
+  for (const pane of [-3.4, -1.8, -.2, 1.4, 3]) ctx.fillRect(pane, -.32, .85, .64);
   ctx.restore();
 }
 
@@ -130,7 +133,7 @@ function roadVehicle(ctx, path, distance, time, color, police = false) {
   ctx.globalAlpha *= Math.min(1, distance / 8, (path.length - distance) / 8);
   ctx.translate(x, y);
   ctx.rotate(direction);
-  ctx.scale(4.8 * pixelsPerMetre / 5.3, 1.9 * pixelsPerMetre / 2.56);
+  ctx.scale(4.8 * pixelsPerMetre * activityScale / 5.3, 1.9 * pixelsPerMetre * activityScale / 2.56);
   ctx.fillStyle = "#3b4345";
   ctx.fillRect(-2.65, -1.28, 5.3, 2.56);
   ctx.fillStyle = color;
@@ -149,12 +152,12 @@ function roadVehicle(ctx, path, distance, time, color, police = false) {
 }
 
 export function drawCityTraffic(ctx, time) {
+  stationRoofs(ctx);
   for (const train of services) {
     const middle = trainDistance(train, time);
     if (middle === null) continue;
-    for (const offset of [-9.2, 0, 9.2]) trainCar(ctx, train.path, middle + offset);
+    for (const offset of [-9.2, 0, 9.2]) trainCar(ctx, train.path, middle + offset * activityScale);
   }
-  stationRoofs(ctx);
 
   roadVehicle(ctx, bridgeNorth, ((time + 4) % 27) * 25, time, "#718485");
   roadVehicle(ctx, bridgeNorth, ((time + 14) % 27) * 21, time, "#957854");
@@ -193,7 +196,7 @@ function truck(ctx, x, y, angle, color) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.scale(6.6 * pixelsPerMetre / 8.25, 2.6 * pixelsPerMetre / 3.2);
+  ctx.scale(6.6 * pixelsPerMetre * activityScale / 8.25, 2.6 * pixelsPerMetre * activityScale / 3.2);
   structure(ctx, 0, 0, 7, 3.2, 0, color);
   ctx.fillStyle = "#e9efe7";
   ctx.fillRect(2.7, -1.35, 2.05, 2.7);
@@ -211,6 +214,14 @@ const tents = [[430, 274.8, .1, "#d0a253"], [440, 276, .1, "#c47069"], [450, 276
 const umbrellas = [[453, 293.6, "#d87e66"], [460.5, 290.7, "#71999b"], [469, 295.7, "#d9a354"],
   [478, 301.7, "#b985a7"], [565, 283.7, "#d87963"], [570, 281.7, "#d6a352"], [575, 279.7, "#79a093"]];
 
+function activityAt(ctx, x, y, draw) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(activityScale, activityScale);
+  draw();
+  ctx.restore();
+}
+
 function paintIsland(ctx) {
   // The sand follows the inside of the slow southern bend, below the island's winding path.
   fillPolygon(ctx, [[444.8, 295.1], [449.4, 289.6], [458.8, 283.6], [466.8, 283.3],
@@ -224,32 +235,33 @@ function paintIsland(ctx) {
   ctx.bezierCurveTo(457, 301.5, 478, 303.1, 490.3, 308.3);
   ctx.stroke();
 
-  structure(ctx, 526, 273, 7.6, 4.4, -.14, "#79556d");
-  structure(ctx, 522, 274.1, .65, .55, -.14, "#494653");
-  structure(ctx, 530, 273, .65, .55, -.14, "#494653");
-  structure(ctx, 526.2, 274.2, 5.2, 1.2, -.14, "#e4b67d");
+  activityAt(ctx, 526, 273, () => {
+    structure(ctx, 0, 0, 7.6, 4.4, -.14, "#79556d");
+    structure(ctx, -4, 1.1, .65, .55, -.14, "#494653");
+    structure(ctx, 4, 0, .65, .55, -.14, "#494653");
+    structure(ctx, .2, 1.2, 5.2, 1.2, -.14, "#e4b67d");
+  });
   for (const [x, y, angle, color] of foodTrucks) truck(ctx, x, y, angle, color);
-  for (const [x, y, angle, color] of tents) {
-    structure(ctx, x, y, 1.6, 1.4, angle, color);
-    dot(ctx, x, y, .22, "#fff1d6");
-  }
+  for (const [x, y, angle, color] of tents) activityAt(ctx, x, y, () => {
+    structure(ctx, 0, 0, 1.6, 1.4, angle, color);
+    dot(ctx, 0, 0, .22, "#fff1d6");
+  });
 
-  structure(ctx, 570, 280.8, 12, 4, -.39, "#b9966b");
-  structure(ctx, 567, 276, 9.6, 4.4, -.39, "#668984");
-  ctx.save();
-  ctx.translate(570, 280.8);
-  ctx.rotate(-.39);
-  ctx.fillStyle = "#e9d8a9";
-  for (let x = -5; x <= 5; x += 1.2) ctx.fillRect(x, -1.45, .22, 2.9);
-  ctx.restore();
-  for (const [x, y, color] of umbrellas) {
-    dot(ctx, x + .15, y + .2, .58, "rgba(80, 65, 49, .21)");
-    dot(ctx, x, y, .54, color);
-    dot(ctx, x - .12, y - .12, .18, "#fbecd5");
-  }
+  activityAt(ctx, 570, 280.8, () => {
+    structure(ctx, 0, 0, 12, 4, -.39, "#b9966b");
+    structure(ctx, -3, -4.8, 9.6, 4.4, -.39, "#668984");
+    ctx.rotate(-.39);
+    ctx.fillStyle = "#e9d8a9";
+    for (let x = -5; x <= 5; x += 1.2) ctx.fillRect(x, -1.45, .22, 2.9);
+  });
+  for (const [x, y, color] of umbrellas) activityAt(ctx, x, y, () => {
+    dot(ctx, .15, .2, .58, "rgba(80, 65, 49, .21)");
+    dot(ctx, 0, 0, .54, color);
+    dot(ctx, -.12, -.12, .18, "#fbecd5");
+  });
   for (const [x, y, color] of [[449.8, 295.5, "#b78297"], [458, 295.7, "#d6a14e"],
     [464.6, 298.7, "#a56c63"], [473.3, 300.7, "#7b9390"], [485.4, 304.7, "#a58693"]]) {
-    structure(ctx, x, y, .76, .4, .22, color);
+    structure(ctx, x, y, .76 * activityScale, .4 * activityScale, .22, color);
   }
 }
 
@@ -282,10 +294,12 @@ const promenades = [
 ].map(({ count, points }) => ({ count, path: route(points) }));
 
 function person(ctx, x, y, time, color) {
-  dot(ctx, x + .14, y + .22, .24, "rgba(64, 58, 50, .23)");
-  ctx.fillStyle = color;
-  ctx.fillRect(x - .21, y - .06, .42, .36 + .13 * Math.sin(time));
-  dot(ctx, x, y - .13, .15, "#9c735a");
+  activityAt(ctx, x, y, () => {
+    dot(ctx, .14, .22, .24, "rgba(64, 58, 50, .23)");
+    ctx.fillStyle = color;
+    ctx.fillRect(-.21, -.06, .42, .36 + .13 * Math.sin(time));
+    dot(ctx, 0, -.13, .15, "#9c735a");
+  });
 }
 
 export function drawIslandLife(ctx, time) {
@@ -303,8 +317,8 @@ export function drawIslandLife(ctx, time) {
       const outgoing = progress <= path.length;
       const [x, y, facing] = poseAt(path, outgoing ? progress : circuit - progress);
       const lane = (outgoing ? 1 : -1) * (1.05 + index % 3 * .4);
-      dot(ctx, x - Math.sin(facing) * lane, y + Math.cos(facing) * lane,
-        .18 + index % 3 * .024, palette[(index + row) % palette.length]);
+      person(ctx, x - Math.sin(facing) * lane, y + Math.cos(facing) * lane,
+        time * 4.4 + index, palette[(index + row) % palette.length]);
     }
   }
 }

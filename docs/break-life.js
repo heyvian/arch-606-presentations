@@ -1,5 +1,8 @@
 // Approximate drawing pixels per metre, calibrated against the Bow River shoreline.
 export const pixelsPerMetre = .4;
+// The activity on the break slide is illustrated at an exaggerated scale.
+// Its positions and trajectories still use the masterplan coordinates.
+export const activityScale = 3;
 
 function oval(ctx, x, y, width, height, color) {
   ctx.fillStyle = color;
@@ -202,10 +205,11 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
       ctx.globalAlpha *= visibility * edgeFade;
       ctx.translate(x, y);
       ctx.rotate(direction);
-      ctx.scale(length / 16, length / 16);
+      const scale = length * (draw === beaver ? 7 : draw === ogopogo ? 4.5 : activityScale) / 16;
+      ctx.scale(scale, scale);
       draw(ctx, time, color);
       ctx.restore();
-      return { channel, draw, pose, distance, length, visibility: visibility * edgeFade };
+      return { channel, draw, pose, distance, length:scale*16, visibility: visibility * edgeFade };
     });
     if (move) {
       const responder = positions.find(({ draw }) => draw === fireboat);
@@ -226,7 +230,7 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
 
 function bird(ctx, x, y, direction, spanMetres, beat, plumage) {
   const wingspan = 3;
-  const scale = spanMetres * pixelsPerMetre / (2 * wingspan);
+  const scale = spanMetres * pixelsPerMetre * activityScale / (2 * wingspan);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(direction);
@@ -351,7 +355,7 @@ function gulls(ctx, time) {
 }
 
 function pterodactyl(ctx, x, y, time) {
-  const scale = 10 * pixelsPerMetre / 27;
+  const scale = 10 * pixelsPerMetre * 5 / 27;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(.12 + .14 * Math.sin(time * .72));
