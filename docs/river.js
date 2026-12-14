@@ -1,5 +1,5 @@
-import { createRiverTraffic, drawMapLife } from "./break-life.js?v=city-life";
-import { createIslandLife, drawCityTraffic } from "./break-city.js?v=city-life";
+import { createRiverTraffic, drawMapLife } from "./break-life.js?v=centre-island";
+import { createIslandLife, drawCityTraffic } from "./break-city.js?v=centre-island";
 
 // Coordinates follow the waterways in the supplied masterplan, from west to east.
 const MAIN_CHANNEL = [[19, 286], [84, 305], [151, 297], [212, 275], [270, 245], [310, 234],
@@ -73,7 +73,7 @@ export function startRiver(canvas) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const ctx = canvas.getContext("2d");
   const mask = new Image();
-  mask.src = "./assets/river-mask.png";
+  mask.src = "./assets/river-mask.png?v=centre-island";
   let frame = 0;
   let stopped = false;
   let start;

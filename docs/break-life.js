@@ -86,25 +86,42 @@ function fireboat(ctx) {
 
 function spray(ctx, time, source, target) {
   const [x, y, angle] = source;
-  const fromX = x + Math.cos(angle) * 4;
-  const fromY = y + Math.sin(angle) * 4;
+  const fromX = x + Math.cos(angle) * 4.75;
+  const fromY = y + Math.sin(angle) * 4.75;
   const [toX, toY] = target;
   const dx = toX - fromX;
   const dy = toY - fromY;
+  const reach = Math.hypot(dx, dy) + 3.8;
+  const spread = Math.min(7, reach * .36);
   ctx.save();
   ctx.globalAlpha *= Math.min(1, (24 - Math.hypot(toX - x, toY - y)) / 5);
-  ctx.strokeStyle = "rgba(225, 249, 250, .78)";
-  ctx.lineWidth = 1;
+  ctx.translate(fromX, fromY);
+  ctx.rotate(Math.atan2(dy, dx));
+  const mist = ctx.createLinearGradient(0, 0, reach, 0);
+  mist.addColorStop(0, "rgba(216, 247, 250, .8)");
+  mist.addColorStop(.63, "rgba(216, 247, 250, .46)");
+  mist.addColorStop(1, "rgba(216, 247, 250, .06)");
+  ctx.fillStyle = mist;
   ctx.beginPath();
-  ctx.moveTo(fromX, fromY);
-  ctx.quadraticCurveTo(fromX + dx * .58, fromY + dy * .5 - 5, toX, toY);
+  ctx.moveTo(0, -.45);
+  ctx.quadraticCurveTo(reach * .48, -spread * .72, reach - 1.2, -spread);
+  ctx.quadraticCurveTo(reach + 1.8, 0, reach - 1.2, spread);
+  ctx.quadraticCurveTo(reach * .48, spread * .72, 0, .45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(225, 249, 250, .78)";
+  ctx.lineWidth = .55;
+  ctx.beginPath();
+  for (const side of [-.72, -.28, .23, .65]) {
+    const bend = side * spread;
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(reach * .46, bend * .61, reach - 3, bend);
+  }
   ctx.stroke();
-  for (let index = 0; index < 9; index++) {
-    const t = (time * 4.6 + index / 9) % 1;
-    const width = t * (.5 + t * 2);
-    const drift = Math.sin(index * 8.2) * width;
-    oval(ctx, fromX + dx * t + drift, fromY + dy * t - 10 * t * (1 - t) + drift * .56,
-      .59 - t * .23, .48, "rgba(248, 255, 253, .87)");
+  for (let index = 0; index < 20; index++) {
+    const t = (time * 4.6 + index * .618) % 1;
+    const drift = Math.sin(index * 8.2) * (t * spread + .35);
+    oval(ctx, reach * t, drift, .64 - t * .3, .46, "rgba(248, 255, 253, .87)");
   }
   ctx.restore();
 }
@@ -224,10 +241,11 @@ function bird(ctx, x, y, direction, wingspan, beat, plumage) {
   ctx.restore();
 }
 
-function geese(ctx, time, origin, altitude, speed, count) {
-  const x = (origin + time * speed) % 1090 - 55;
-  const y = altitude + 26 * Math.sin(x / 172) - x * .036;
-  const heading = Math.atan(.151 * Math.cos(x / 172) - .036);
+function geese(ctx, time, origin, phase, speed, direction, slant, count) {
+  const progress = (phase + time * speed) % 790;
+  const y = 317 + direction * (progress - 395);
+  const x = origin + (y - 317) * slant + 14 * Math.sin(y / 97);
+  const heading = Math.atan2(direction, direction * (slant + 14 / 97 * Math.cos(y / 97)));
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(heading);
@@ -262,8 +280,8 @@ function ravens(ctx, time) {
   }
 }
 
-const gullFlocks = [[347, 264, 59, 29, 5, .25], [498, 313, 73, 32, 6, .21],
-  [640, 307, 71, 34, 5, .23], [738, 320, 52, 30, 4, .18]];
+const gullFlocks = [[391, 261, 49, 24, 5, .25], [469, 291, 49, 27, 6, .21],
+  [553, 277, 58, 32, 5, .23], [643, 281, 53, 26, 4, .18]];
 
 function gulls(ctx, time) {
   for (const [flock, [cx, cy, radius, reach, count, pace]] of gullFlocks.entries()) {
@@ -314,9 +332,9 @@ export function drawMapLife(ctx, time) {
   ctx.beginPath();
   ctx.rect(22, 54, 936, 526);
   ctx.clip();
-  geese(ctx, time, 155, 169, 21, 9);
-  geese(ctx, time, 544, 95, 17, 7);
-  geese(ctx, time, 906, 470, 24, 7);
+  geese(ctx, time, 250, 221, 21, 1, .25, 9);
+  geese(ctx, time, 550, 256, 17, -1, -.17, 7);
+  geese(ctx, time, 815, 445, 24, 1, .21, 7);
   bankBirds(ctx, time);
   ravens(ctx, time);
   gulls(ctx, time);
