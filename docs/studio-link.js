@@ -1,4 +1,5 @@
 const STUDIO_LINK = "http://127.0.0.1:17609/crit-desk/v1/";
+const FIRST_FRAME_TIMEOUT = 45000;
 const wait = (milliseconds) => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 async function request(action, signal, options = {}, timeout = 8000) {
@@ -93,7 +94,7 @@ export function startStudioLink({ image, onStarted, onFrame, onFinished, onError
   }
 
   async function status() {
-    const response = await request(session, signal);
+    const response = await request(session, signal, {}, image && !visible ? FIRST_FRAME_TIMEOUT : 8000);
     const state = await response.text();
     if (signal.aborted) return false;
     if (state === "running") return true;
@@ -116,13 +117,14 @@ export function startStudioLink({ image, onStarted, onFrame, onFinished, onError
     while (!signal.aborted) {
       let response;
       try {
-        response = await request(session + "/frame", signal);
+        response = await request(session + "/frame", signal, {}, visible ? 8000 : FIRST_FRAME_TIMEOUT);
       } catch (error) {
         if (error.status === 404 && !signal.aborted && !await status()) return;
         throw error;
       }
       if (response.status === 204) {
-        if (performance.now() - lastFrame > 20000) throw new Error("Studio has not sent a new frame.");
+        if (performance.now() - lastFrame > (visible ? 20000 : FIRST_FRAME_TIMEOUT))
+          throw new Error("Studio has not sent a new frame.");
       } else {
         const snapshot = await response.blob();
         if (signal.aborted) return;

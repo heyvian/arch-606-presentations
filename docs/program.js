@@ -2,7 +2,7 @@ import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
 import { startRiver } from "./river.js?v=crit-break-2";
-import { startStudioLink } from "./studio-link.js?v=studio-stream";
+import { startStudioLink } from "./studio-link.js?v=studio-warmup";
 
 export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
   const root = document.getElementById("program");
