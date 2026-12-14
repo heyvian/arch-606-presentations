@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check docs/app.js && node --check docs/formats.js && node --check docs/program.js && node --check docs/pdf-slides.js && node --check docs/river.js && node --check docs/break-life.js && node --check docs/studio-link.js && node --check docs/slide-import.js && node --check worker/index.js",
+    "check": "node --check docs/app.js && node --check docs/formats.js && node --check docs/program.js && node --check docs/pdf-slides.js && node --check docs/river.js && node --check docs/break-life.js && node --check docs/break-city.js && node --check docs/studio-link.js && node --check docs/slide-import.js && node --check worker/index.js",
     "test": "node --test tests/*.test.mjs"
   }
 }

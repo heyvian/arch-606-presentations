@@ -1,7 +1,7 @@
 import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
-import { startRiver } from "./river.js?v=crit-break-2";
+import { startRiver } from "./river.js?v=city-life";
 import { startStudioLink } from "./studio-link.js?v=studio-viewport";
 
 export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
@@ -81,14 +81,20 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
   function showBreak() {
     const map = document.createElement("article");
     const heading = document.createElement("h2");
+    const viewport = document.createElement("div");
+    const frame = document.createElement("div");
     const art = new Image();
     const water = document.createElement("canvas");
     map.className = "program-map";
     heading.textContent = "Break";
-    art.src = "./assets/break-masterplan.webp";
+    viewport.className = "program-map-viewport";
+    frame.className = "program-map-frame";
+    art.src = "./assets/break-masterplan.webp?v=city-life";
     art.alt = "Masterplan showing the river, canals, and proposed street and rail alignments";
     water.setAttribute("aria-hidden", "true");
-    map.append(art, water, heading);
+    frame.append(art, water);
+    viewport.append(frame);
+    map.append(heading, viewport);
     stage.replaceChildren(map);
     stopRiver = startRiver(water);
   }
