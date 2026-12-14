@@ -28,16 +28,19 @@ body[data-view="program"] { overflow: hidden; background: #171a19; }
 
 .program-card .title-river {
   position: absolute;
-  inset: 24% 0 auto;
+  inset: 61% 0 auto;
   width: 100%;
-  height: 74%;
-  object-fit: contain;
+  height: min(74%, calc(100cqw * 1814 / 4674));
+  transform: translateY(-50%);
+  object-fit: fill;
 }
 .program-card .title-caption { position: absolute; z-index: 1; inset: 8% 7% auto; }
 .program-card h2 { margin: 0; font: 800 clamp(1.1rem, min(5.4cqw, 11cqh), 5.2rem)/1.12 "Montserrat", system-ui, sans-serif; letter-spacing: -.032em; overflow-wrap: anywhere; text-wrap: balance; }
 .program-card .title-caption p { margin-top: min(1.2cqw, 2cqh); font-size: clamp(.82rem, min(2.25cqw, 4.5cqh), 2.05rem); font-weight: 500; overflow-wrap: anywhere; }
 .program-card .title-caption .no-submission { color: #4f605b; font-size: clamp(.78rem, min(1.75cqw, 3.5cqh), 1.25rem); }
 .program-map {
+  --drawing-width: 934.4;
+  --drawing-height: 526;
   position: relative;
   width: 100%;
   height: 100%;
@@ -46,23 +49,33 @@ body[data-view="program"] { overflow: hidden; background: #171a19; }
   overflow: hidden;
   background: #f8f7f3;
 }
+.program-map h2 {
+  position: absolute;
+  z-index: 1;
+  inset: clamp(14px, 4cqh, 42px) auto auto 50%;
+  transform: translateX(-50%);
+  padding: .2em .42em;
+  border-radius: 4px;
+  background: #f8f7f3;
+  color: #101211;
+  font: 800 clamp(1.45rem, min(4cqw, 5.8cqh), 3.2rem)/1.05 "Montserrat", system-ui, sans-serif;
+}
 .program-map-frame {
   position: absolute;
   top: 50%;
-  left: 50%;
-  width: min(100cqw, calc(100cqh * 936 / 526));
-  aspect-ratio: 936 / 526;
-  transform: translate(-50%, -50%);
+  inset-inline: 0;
+  height: min(100%, calc(100cqw * var(--drawing-height) / var(--drawing-width)));
+  transform: translateY(-50%);
   overflow: hidden;
 }
-/* Both layers use the same drawing bounds, inside the original PDF margins. */
+/* Keep both layers aligned to the West Village drawing bounds inside the PDF margins. */
 .program-map-frame > img, .program-map-frame > canvas {
   position: absolute;
-  top: calc(-54 / 526 * 100%);
-  left: calc(-22 / 936 * 100%);
-  width: calc(980 / 936 * 100%);
+  top: calc(-54 / var(--drawing-height) * 100%);
+  left: calc(-22.8 / var(--drawing-width) * 100%);
+  width: calc(980 / var(--drawing-width) * 100%);
+  height: calc(634 / var(--drawing-height) * 100%);
   max-width: none;
-  aspect-ratio: 980 / 634;
 }
 .program-map-frame > canvas { pointer-events: none; }
 .program-message { max-width: 34rem; margin-inline: 1.2rem; text-align: center; font-size: clamp(1.05rem, 2.1vw, 1.6rem); text-wrap: balance; }
@@ -119,11 +132,14 @@ body[data-view="program"] { overflow: hidden; background: #171a19; }
   pointer-events: none;
 }
 .program:has(.program-map) #program-position {
-  justify-self: center;
-  padding: 4px 10px;
-  border-radius: 4px;
-  background: #222624;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
+.program:has(.program-map) .program-control-group:last-child { grid-column: -2 / -1; }
 .program:has(.program-map) .program-controls button { pointer-events: auto; }
 .program:has(.program-map) .program-controls button:not(#program-next) { background: #222624; }
 .program:has(.program-map) .program-controls button:not(#program-next):hover:not(:disabled) { background: #3e4842; }

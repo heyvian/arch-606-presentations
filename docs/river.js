@@ -1,5 +1,5 @@
-import { createRiverTraffic, drawMapLife } from "./break-life.js?v=sharp-plan";
-import { drawIslandLife, drawCityTraffic } from "./break-city.js?v=sharp-plan";
+import { createRiverTraffic, drawMapLife } from "./break-life.js?v=west-village";
+import { drawIslandLife, drawCityTraffic } from "./break-city.js?v=west-village";
 
 // Coordinates follow the waterways in the supplied masterplan, from west to east.
 const MAIN_CHANNEL = [[19, 286], [84, 305], [151, 297], [212, 275], [270, 245], [310, 234],
@@ -80,11 +80,10 @@ export function startRiver(canvas) {
   let drawTraffic = createRiverTraffic(currents, pointOnChannel);
 
   function resize() {
-    const { width } = canvas.getBoundingClientRect();
+    const { width, height } = canvas.getBoundingClientRect();
     // Match the display density up to the resolution of the masterplan export.
-    const scale = Math.min(5, width * window.devicePixelRatio / mapWidth);
-    const pixelWidth = Math.max(1, Math.round(mapWidth * scale));
-    const pixelHeight = Math.max(1, Math.round(mapHeight * scale));
+    const pixelWidth = Math.max(1, Math.min(5 * mapWidth, Math.round(width * window.devicePixelRatio)));
+    const pixelHeight = Math.max(1, Math.min(5 * mapHeight, Math.round(height * window.devicePixelRatio)));
     if (canvas.width === pixelWidth && canvas.height === pixelHeight) return;
     canvas.width = pixelWidth;
     canvas.height = pixelHeight;

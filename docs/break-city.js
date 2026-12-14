@@ -1,3 +1,5 @@
+import { pixelsPerMetre } from "./break-life.js?v=west-village";
+
 // The two rail centerlines and the Crowchild approaches are traced from the masterplan.
 const upperTrack = [[22, 575], [70, 561], [120, 539], [170, 511.4], [220, 480.8],
   [245, 464.5], [270, 445.8], [295, 426.2], [320, 411.2], [345, 403], [370, 400.8],
@@ -90,7 +92,7 @@ function trainCar(ctx, path, distance) {
   ctx.translate(x, y);
   ctx.rotate(direction);
   ctx.fillStyle = "#104f83";
-  ctx.fillRect(-4.4, -1.4, 8.8, 2.8);
+  ctx.fillRect(-4.4, -1.35 * pixelsPerMetre, 8.8, 2.7 * pixelsPerMetre);
   ctx.restore();
 }
 
@@ -128,6 +130,7 @@ function roadVehicle(ctx, path, distance, time, color, police = false) {
   ctx.globalAlpha *= Math.min(1, distance / 8, (path.length - distance) / 8);
   ctx.translate(x, y);
   ctx.rotate(direction);
+  ctx.scale(4.8 * pixelsPerMetre / 5.3, 1.9 * pixelsPerMetre / 2.56);
   ctx.fillStyle = "#3b4345";
   ctx.fillRect(-2.65, -1.28, 5.3, 2.56);
   ctx.fillStyle = color;
@@ -173,23 +176,25 @@ function dot(ctx, x, y, radius, color) {
 }
 
 function structure(ctx, x, y, width, height, angle, color) {
+  const shadow = Math.min(.9, height * .18);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.fillStyle = "rgba(69, 70, 52, .2)";
-  ctx.fillRect(-width / 2 + .9, -height / 2 + .9, width, height);
+  ctx.fillRect(-width / 2 + shadow, -height / 2 + shadow, width, height);
   ctx.fillStyle = color;
   ctx.fillRect(-width / 2, -height / 2, width, height);
   ctx.fillStyle = "rgba(255, 252, 227, .46)";
-  ctx.fillRect(-width / 2, -height / 2, width, .85);
+  ctx.fillRect(-width / 2, -height / 2, width, Math.min(.85, height * .2));
   ctx.restore();
 }
 
 function truck(ctx, x, y, angle, color) {
-  structure(ctx, x, y, 7, 3.2, angle, color);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
+  ctx.scale(6.6 * pixelsPerMetre / 8.25, 2.6 * pixelsPerMetre / 3.2);
+  structure(ctx, 0, 0, 7, 3.2, 0, color);
   ctx.fillStyle = "#e9efe7";
   ctx.fillRect(2.7, -1.35, 2.05, 2.7);
   ctx.fillStyle = "#687c7b";
@@ -219,32 +224,32 @@ function paintIsland(ctx) {
   ctx.bezierCurveTo(457, 301.5, 478, 303.1, 490.3, 308.3);
   ctx.stroke();
 
-  structure(ctx, 526, 273, 14, 8.5, -.14, "#79556d");
-  structure(ctx, 518.3, 275, 2.3, 2.4, -.14, "#494653");
-  structure(ctx, 534.2, 272.8, 2.3, 2.4, -.14, "#494653");
-  structure(ctx, 526.4, 275.5, 9.5, 2.6, -.14, "#e4b67d");
+  structure(ctx, 526, 273, 7.6, 4.4, -.14, "#79556d");
+  structure(ctx, 522, 274.1, .65, .55, -.14, "#494653");
+  structure(ctx, 530, 273, .65, .55, -.14, "#494653");
+  structure(ctx, 526.2, 274.2, 5.2, 1.2, -.14, "#e4b67d");
   for (const [x, y, angle, color] of foodTrucks) truck(ctx, x, y, angle, color);
   for (const [x, y, angle, color] of tents) {
-    structure(ctx, x, y, 4.6, 3.9, angle, color);
-    dot(ctx, x, y, .55, "#fff1d6");
+    structure(ctx, x, y, 1.6, 1.4, angle, color);
+    dot(ctx, x, y, .22, "#fff1d6");
   }
 
-  structure(ctx, 570, 282.2, 19, 7.2, -.39, "#b9966b");
-  structure(ctx, 567, 274.3, 14, 7, -.39, "#668984");
+  structure(ctx, 570, 280.8, 12, 4, -.39, "#b9966b");
+  structure(ctx, 567, 276, 9.6, 4.4, -.39, "#668984");
   ctx.save();
-  ctx.translate(570, 282.2);
+  ctx.translate(570, 280.8);
   ctx.rotate(-.39);
   ctx.fillStyle = "#e9d8a9";
-  for (let x = -8; x <= 8; x += 1.7) ctx.fillRect(x, -2.5, .36, 5);
+  for (let x = -5; x <= 5; x += 1.2) ctx.fillRect(x, -1.45, .22, 2.9);
   ctx.restore();
   for (const [x, y, color] of umbrellas) {
-    dot(ctx, x + .48, y + .7, 1.9, "rgba(80, 65, 49, .21)");
-    dot(ctx, x, y, 1.8, color);
-    dot(ctx, x - .38, y - .38, .56, "#fbecd5");
+    dot(ctx, x + .15, y + .2, .58, "rgba(80, 65, 49, .21)");
+    dot(ctx, x, y, .54, color);
+    dot(ctx, x - .12, y - .12, .18, "#fbecd5");
   }
   for (const [x, y, color] of [[449.8, 295.5, "#b78297"], [458, 295.7, "#d6a14e"],
     [464.6, 298.7, "#a56c63"], [473.3, 300.7, "#7b9390"], [485.4, 304.7, "#a58693"]]) {
-    structure(ctx, x, y, 1.9, 1, .22, color);
+    structure(ctx, x, y, .76, .4, .22, color);
   }
 }
 
@@ -277,10 +282,10 @@ const promenades = [
 ].map(({ count, points }) => ({ count, path: route(points) }));
 
 function person(ctx, x, y, time, color) {
-  dot(ctx, x + .36, y + .55, .59, "rgba(64, 58, 50, .23)");
+  dot(ctx, x + .14, y + .22, .24, "rgba(64, 58, 50, .23)");
   ctx.fillStyle = color;
-  ctx.fillRect(x - .52, y - .16, 1.04, .9 + .33 * Math.sin(time));
-  dot(ctx, x, y - .33, .38, "#9c735a");
+  ctx.fillRect(x - .21, y - .06, .42, .36 + .13 * Math.sin(time));
+  dot(ctx, x, y - .13, .15, "#9c735a");
 }
 
 export function drawIslandLife(ctx, time) {
@@ -299,7 +304,7 @@ export function drawIslandLife(ctx, time) {
       const [x, y, facing] = poseAt(path, outgoing ? progress : circuit - progress);
       const lane = (outgoing ? 1 : -1) * (1.05 + index % 3 * .4);
       dot(ctx, x - Math.sin(facing) * lane, y + Math.cos(facing) * lane,
-        .43 + index % 3 * .06, palette[(index + row) % palette.length]);
+        .18 + index % 3 * .024, palette[(index + row) % palette.length]);
     }
   }
 }

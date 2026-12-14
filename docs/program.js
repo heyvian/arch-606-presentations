@@ -1,7 +1,7 @@
 import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
-import { startRiver } from "./river.js?v=sharp-plan";
+import { startRiver } from "./river.js?v=west-village";
 import { startStudioLink } from "./studio-link.js?v=studio-viewport";
 
 export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
@@ -80,7 +80,6 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     const art = new Image();
     const water = document.createElement("canvas");
     map.className = "program-map";
-    heading.className = "sr-only";
     heading.textContent = "Break";
     frame.className = "program-map-frame";
     art.src = "./assets/break-masterplan.webp?v=sharp-plan";

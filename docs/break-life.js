@@ -1,3 +1,6 @@
+// Approximate drawing pixels per metre, calibrated against the Bow River shoreline.
+export const pixelsPerMetre = .4;
+
 function oval(ctx, x, y, width, height, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -149,17 +152,15 @@ function ogopogo(ctx, time) {
 }
 
 export function createRiverTraffic([main, south, inner], pointOnChannel) {
-  // The north bank gives the masterplan a scale of about 0.4 drawing pixels per metre.
-  const pixelsPerMetre = .4;
   const riders = [
     { draw: kayak, channel: main, length: 4.8 * pixelsPerMetre, progress: .21, pace: 20, lane: 10, color: "#ff9e4e" },
     { draw: kayak, channel: main, length: 4.1 * pixelsPerMetre, progress: .23, pace: 16, lane: 17, color: "#f5dd72" },
     { draw: canoe, channel: main, length: 5.4 * pixelsPerMetre, progress: .41, pace: 15, lane: -14, color: "#f6a165" },
     { draw: canoe, channel: inner, length: 5 * pixelsPerMetre, progress: .52, pace: 10, lane: 1, color: "#eaa462" },
     { draw: fireboat, channel: main, length: 11 * pixelsPerMetre, progress: .16, pace: 34, upstreamPace: 27, travel: 1, lane: 1 },
-    { draw: beaver, channel: south, length: 8, progress: .34, pace: 6, lane: -1.7 },
-    { draw: beaver, channel: main, length: 8, progress: .55, pace: 5, lane: 21 },
-    { draw: ogopogo, channel: main, length: 28, progress: .63, pace: 12, lane: -5 },
+    { draw: beaver, channel: south, length: 1.2 * pixelsPerMetre, progress: .34, pace: 6, lane: -1.7 },
+    { draw: beaver, channel: main, length: 1.2 * pixelsPerMetre, progress: .55, pace: 5, lane: 21 },
+    { draw: ogopogo, channel: main, length: 18 * pixelsPerMetre, progress: .63, pace: 12, lane: -5 },
   ];
   let previous = 0;
 
@@ -223,10 +224,13 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
   };
 }
 
-function bird(ctx, x, y, direction, wingspan, beat, plumage) {
+function bird(ctx, x, y, direction, spanMetres, beat, plumage) {
+  const wingspan = 3;
+  const scale = spanMetres * pixelsPerMetre / (2 * wingspan);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(direction);
+  ctx.scale(scale, scale);
   const wing = wingspan * (.38 + .62 * Math.abs(Math.sin(beat)));
   const sweep = -.4 * wingspan + Math.cos(beat) * .22 * wingspan;
   const tail = plumage === "magpie" ? -.78 * wingspan : -.43 * wingspan;
@@ -283,12 +287,12 @@ function geese(ctx, time) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(heading);
-    bird(ctx, 0, 0, 0, 3.4, beat, "goose");
+    bird(ctx, 0, 0, 0, 1.65, beat, "goose");
     for (const [side, length, spacing] of [[-1, left, spread], [1, right, rightSpread]]) {
       for (let rank = 1; rank <= length; rank++) {
         const drift = Math.sin(time * .8 + rank * 1.5 + side) * 1.1;
         bird(ctx, -rank * depth + drift, side * rank * spacing + drift,
-          drift * .025, 3.4, beat + rank * .9 + side, "goose");
+          drift * .025, 1.65, beat + rank * .9 + side, "goose");
       }
     }
     ctx.restore();
@@ -307,7 +311,7 @@ function magpies(ctx, time) {
       const x = cx + Math.sin(phase) * reach;
       const y = cy + Math.sin(phase * 2) * climb;
       const angle = Math.atan2(2 * climb * Math.cos(phase * 2), reach * Math.cos(phase));
-      bird(ctx, x, y, angle, 2.5, time * 10 + index * 2, "magpie");
+      bird(ctx, x, y, angle, .61, time * 10 + index * 2, "magpie");
     }
   }
 }
@@ -324,7 +328,7 @@ function ravens(ctx, time) {
       const x = cx + Math.cos(phase) * radius + 13 * Math.sin(time * .3 + flock);
       const y = cy + Math.sin(phase) * climb;
       const heading = Math.atan2(Math.cos(phase) * climb, -Math.sin(phase) * radius);
-      bird(ctx, x, y, heading, 3.25, time * 4.3 + index * 2.1, "raven");
+      bird(ctx, x, y, heading, 1.21, time * 4.3 + index * 2.1, "raven");
     }
   }
 }
@@ -341,15 +345,17 @@ function gulls(ctx, time) {
       const y = cy + Math.sin(phase) * reach + Math.sin(phase * 2) * 6;
       const angle = Math.atan2(Math.cos(phase) * reach + Math.cos(phase * 2) * 12, -Math.sin(phase) * span);
       const flap = Math.sin(time * 1.7 + index * 1.8 + flock) > .1 ? time * 7.1 + index : 1.5;
-      bird(ctx, x, y, angle, 2.55 + (index % 3) * .22, flap, "gull");
+      bird(ctx, x, y, angle, 1.16 + (index % 3) * .09, flap, "gull");
     }
   }
 }
 
 function pterodactyl(ctx, x, y, time) {
+  const scale = 10 * pixelsPerMetre / 27;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(.12 + .14 * Math.sin(time * .72));
+  ctx.scale(scale, scale);
   const reach = .87 + .13 * Math.cos(time * 4);
   for (const side of [-1, 1]) {
     ctx.save();
