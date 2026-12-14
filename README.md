@@ -6,7 +6,7 @@ On the crit laptop, open the public **Present** link. **Start presentation** sta
 
 The running order is 9, 8, 7, 6, 5, 4, 3, 2, break, 1, 14, 13, 12, 11, 10. Each parcel starts with a masterplan-style title card. The Next button or Right Arrow advances through PDF pages and the shared run. Videos and audio advance when playback finishes. Use **Next parcel** after finishing a third-party or desktop presentation. The break lasts until you continue.
 
-Parcel 4 is a live Poly Nation Studio slot. Open your project in the Windows app and enable **Link ARCH 606 Crit Desk**. Choose **Open in Studio** on Parcel 4’s title card. If the browser asks for local-network access, allow it on the crit laptop. The desk opens the native Godot deck and advances to Parcel 3 when you finish in Studio. For a manual handoff, switch to Studio yourself, then return to the same tab and choose **Next parcel**. The class preview identifies Parcel 4 as live.
+Parcel 4 is a live Poly Nation Studio slot. On the crit laptop, open your project in Studio 1.0.74 or later and enable **Link ARCH 606 Crit Desk** beside the project tools. Keep Studio running and choose **Play Studio here** on Parcel 4’s title card. Allow local-network access if prompted. The native Ultra presentation appears in the desk with the same saved views, transitions and controls. Use the desk’s slide buttons, the arrow keys, or click directly in the image. Finishing the deck continues to Parcel 3. **Open in Studio window** is available as an explicit fallback for older Studio versions. The class preview identifies Parcel 4 as live.
 
 | Format | Rehearsal and playback |
 | --- | --- |

@@ -1,48 +1,195 @@
 const STUDIO_LINK = "http://127.0.0.1:17609/crit-desk/v1/";
+const wait = (milliseconds) => new Promise(resolve => setTimeout(resolve, milliseconds));
 
-async function request(action, signal, options = {}, timeout = 4000) {
+async function request(action, signal, options = {}, timeout = 8000) {
+  const deadline = AbortSignal.timeout(timeout);
   const response = await fetch(STUDIO_LINK + action, {
     cache: "no-store",
     credentials: "omit",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
+    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
     ...options,
   });
-  if (!response.ok) throw new Error(await response.text());
-  return response.text();
+  if (!response.ok) {
+    const error = new Error(await response.text());
+    error.status = response.status;
+    throw error;
+  }
+  return response;
 }
 
-export function startStudioLink({ onStarted, onFinished, onError }) {
+// The image fills its element with object-fit: contain. Use the actual image
+// rectangle so clicks reach the same control at any browser/window size.
+function imagePoint(image, event, captured) {
+  const { left, top, width, height } = image.getBoundingClientRect();
+  const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+  if (!Number.isFinite(scale) || scale <= 0 || !image.naturalWidth || !image.naturalHeight) return null;
+  const imageWidth = image.naturalWidth * scale, imageHeight = image.naturalHeight * scale;
+  const x = (event.clientX - left - (width - imageWidth) / 2) / imageWidth;
+  const y = (event.clientY - top - (height - imageHeight) / 2) / imageHeight;
+  if (!captured && (x < 0 || x > 1 || y < 0 || y > 1)) return null;
+  return { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
+}
+
+function bindPointer(image, send, signal) {
+  let pointer;
+  function command(action, event, point, button = pointer?.button ?? 0, delta = 0) {
+    if (!point) return;
+    event.preventDefault();
+    send({ kind: "pointer", action, ...point, button, delta });
+  }
+  image.addEventListener("pointerdown", event => {
+    const point = imagePoint(image, event, false);
+    if (!point || pointer || event.button < 0 || event.button > 2) return;
+    pointer = { id: event.pointerId, button: event.button };
+    image.setPointerCapture(pointer.id);
+    image.focus({ preventScroll: true });
+    command("down", event, point);
+  }, { signal });
+  image.addEventListener("pointermove", event => {
+    if (pointer && event.pointerId !== pointer.id) return;
+    command("move", event, imagePoint(image, event, Boolean(pointer)));
+  }, { signal });
+  function release(event) {
+    if (pointer?.id !== event.pointerId) return;
+    command("up", event, imagePoint(image, event, true));
+    pointer = null;
+  }
+  image.addEventListener("pointerup", release, { signal });
+  image.addEventListener("pointercancel", release, { signal });
+  image.addEventListener("lostpointercapture", release, { signal });
+  image.addEventListener("wheel", event => {
+    const delta = Math.sign(event.deltaY);
+    if (delta) command("wheel", event, imagePoint(image, event, false), 0, delta);
+  }, { passive: false, signal });
+  image.addEventListener("contextmenu", event => event.preventDefault(), { signal });
+}
+
+export function startStudioLink({ image, onStarted, onFrame, onFinished, onError }) {
   const session = crypto.randomUUID();
   const controller = new AbortController();
   const { signal } = controller;
+  const inputs = [];
   let finished = false;
   let connected = false;
+  let visible = false;
+  let sending = false;
+  let frameUrl;
 
-  async function run() {
-    try {
-      const initial = await request("start", signal, { method: "POST", body: session }, 12000);
-      if (signal.aborted) return;
-      connected = true;
-      onStarted();
-      let state = initial;
-      while (state === "running" && !signal.aborted) {
-        await new Promise((resolve) => setTimeout(resolve, 700));
-        if (!signal.aborted) state = await request(session, signal);
-      }
-      if (signal.aborted) return;
-      if (state !== "finished") throw new Error("The Studio presentation session closed.");
-      finished = true;
-      onFinished();
-    } catch (error) {
-      if (!signal.aborted) onError(error);
+  function detach() {
+    connected = false;
+    fetch(STUDIO_LINK + "detach", { method: "POST", body: session, credentials: "omit", keepalive: true }).catch(() => {});
+  }
+
+  function close() {
+    controller.abort();
+    if (frameUrl) URL.revokeObjectURL(frameUrl);
+    if (connected && !finished) detach();
+  }
+
+  function fail(error) {
+    if (signal.aborted) return;
+    close();
+    onError(error);
+  }
+
+  async function status() {
+    const response = await request(session, signal);
+    const state = await response.text();
+    if (signal.aborted) return false;
+    if (state === "running") return true;
+    if (state !== "finished") throw new Error("Studio ended this session.");
+    finished = true;
+    close();
+    onFinished();
+    return false;
+  }
+
+  async function watchStatus() {
+    while (!signal.aborted) {
+      await wait(550);
+      if (signal.aborted || !await status()) break;
     }
   }
 
-  run();
-  return () => {
-    controller.abort();
-    if (connected && !finished) {
-      fetch(STUDIO_LINK + "detach", { method: "POST", body: session, credentials: "omit", keepalive: true }).catch(() => {});
+  async function readFrames() {
+    let lastFrame = performance.now();
+    while (!signal.aborted) {
+      let response;
+      try {
+        response = await request(session + "/frame", signal);
+      } catch (error) {
+        if (error.status === 404 && !signal.aborted && !await status()) return;
+        throw error;
+      }
+      if (response.status === 204) {
+        if (performance.now() - lastFrame > 20000) throw new Error("Studio has not sent a new frame.");
+      } else {
+        const snapshot = await response.blob();
+        if (signal.aborted) return;
+        if (snapshot.type !== "image/jpeg") throw new Error("Studio sent an unreadable frame.");
+        const previous = frameUrl;
+        frameUrl = URL.createObjectURL(snapshot);
+        image.src = frameUrl;
+        try {
+          await image.decode();
+        } finally {
+          if (previous) URL.revokeObjectURL(previous);
+        }
+        if (signal.aborted) return;
+        lastFrame = performance.now();
+        if (!visible) {
+          visible = true;
+          onFrame();
+        }
+      }
+      await wait(34);
     }
-  };
+  }
+
+  async function sendInputs() {
+    sending = true;
+    try {
+      while (!signal.aborted && inputs.length) {
+        await request(session + "/input", signal, { method: "POST", body: JSON.stringify(inputs.shift()) });
+      }
+    } catch (error) {
+      try {
+        if (!signal.aborted && await status()) fail(error);
+      } catch {
+        fail(error);
+      }
+    } finally {
+      sending = false;
+    }
+  }
+
+  function send(command) {
+    if (!visible || signal.aborted) return false;
+    // Preserve press/release and keyboard order while keeping one unsent
+    // cursor update during a drag on a busy computer.
+    if (command.action === "move" && inputs.at(-1)?.action === "move") inputs.pop();
+    inputs.push(command);
+    if (!sending) sendInputs();
+    return true;
+  }
+
+  async function run() {
+    try {
+      const response = await request(image ? "stream" : "start", null, { method: "POST", body: session }, 12000);
+      connected = true;
+      if (signal.aborted) {
+        detach();
+        return;
+      }
+      if (await response.text() !== "running") throw new Error("Studio could not start this presentation.");
+      onStarted();
+      await Promise.all([watchStatus(), ...(image ? [readFrames()] : [])]);
+    } catch (error) {
+      fail(error);
+    }
+  }
+
+  if (image) bindPointer(image, send, signal);
+  run();
+  return { close, key: key => send({ kind: "key", key }) };
 }

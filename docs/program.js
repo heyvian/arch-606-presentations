@@ -2,7 +2,7 @@ import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
 import { startRiver } from "./river.js?v=crit-break-2";
-import { startStudioLink } from "./studio-link.js";
+import { startStudioLink } from "./studio-link.js?v=studio-stream";
 
 export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
   const root = document.getElementById("program");
@@ -21,7 +21,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
   let revision = 0;
   let pdf;
   let stopRiver;
-  let stopStudio;
+  let studio;
   let returnFocus;
 
   function resetStage() {
@@ -30,8 +30,8 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     pdf = null;
     stopRiver?.();
     stopRiver = null;
-    stopStudio?.();
-    stopStudio = null;
+    studio?.close();
+    studio = null;
     stage.replaceChildren();
     tools.replaceChildren();
     hint.textContent = "";
@@ -108,7 +108,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
       scene = "title";
       const entry = entries.get(parcel);
       showTitle(parcel, entry?.name);
-      const action = parcel === STUDIO_SLOT.parcel && mode === "host" ? "Open in Studio" : "Open presentation";
+      const action = parcel === STUDIO_SLOT.parcel && mode === "host" ? "Play Studio here" : "Open presentation";
       label(`Parcel ${parcel}`, entry ? action : "Next parcel", { previous: index > 0 });
     }
   }
@@ -182,35 +182,76 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     }
   }
 
-  function connectStudio(opening) {
-    stopStudio?.();
+  function connectStudio(opening, handoff = false) {
+    studio?.close();
     tools.replaceChildren();
+    message("Connecting to Poly Nation Studio…");
+    label("Parcel 4", "Next parcel", { forward: false });
     hint.textContent = "Connecting to Poly Nation Studio on this computer…";
-    stopStudio = startStudioLink({
+    hint.hidden = false;
+    const image = handoff ? null : new Image();
+    if (image) {
+      image.className = "studio-frame";
+      image.alt = "Live Poly Nation Studio presentation";
+      image.draggable = false;
+      image.tabIndex = 0;
+    }
+    studio = startStudioLink({
+      image,
       onStarted() {
         if (revision !== opening) return;
-        hint.textContent = "Studio is presenting. Finish there to continue to Parcel 3.";
+        if (handoff) {
+          message(STUDIO_SLOT.label);
+          label("Parcel 4", "Next parcel");
+          hint.textContent = "Studio is presenting in its own window. Finish there to continue to Parcel 3.";
+        } else {
+          message("Waiting for the first Studio frame…");
+          hint.textContent = "The live presentation will appear here.";
+        }
+      },
+      onFrame() {
+        if (revision !== opening) return;
+        stage.replaceChildren(image);
+        hint.hidden = true;
+        label("Parcel 4 · Live Studio", "Next slide");
       },
       onFinished() {
         if (revision === opening) showStop(stopIndex + 1);
       },
       onError(error) {
         if (revision !== opening) return;
-        hint.textContent = error.message.startsWith("open the saved project") ?
-          "Open your project and exit any active tools in Studio, then try again." :
-          "Turn on Link ARCH 606 Crit Desk in Studio and try again. You can also switch to Studio yourself.";
+        message("Studio could not open the presentation");
+        label("Parcel 4", "Next parcel");
+        if (!handoff && error.status === 404)
+          hint.textContent = "Poly Nation Studio 1.0.74 or later can present here. This version can open its own window.";
+        else if (error.message.startsWith("open the saved project"))
+          hint.textContent = "Open your project and exit any active tools in Studio, then try again.";
+        else if (error.message.startsWith("Studio has not sent"))
+          hint.textContent = "Studio is connected, but its picture has stalled. Keep Studio open and try again.";
+        else
+          hint.textContent = "Enable Link ARCH 606 Crit Desk in Studio and allow this browser to access the local network.";
+        hint.hidden = false;
         const retry = document.createElement("button");
         retry.type = "button";
         retry.className = "button";
-        retry.textContent = "Try Studio again";
-        retry.addEventListener("click", () => connectStudio(opening));
+        retry.textContent = "Try again";
+        retry.addEventListener("click", () => connectStudio(opening, handoff));
         tools.replaceChildren(retry);
+        if (!handoff) {
+          const local = document.createElement("button");
+          local.type = "button";
+          local.className = "button";
+          local.textContent = "Open in Studio window";
+          local.addEventListener("click", () => connectStudio(opening, true));
+          tools.append(local);
+        }
       },
     });
   }
 
   function advance() {
     if (next.disabled) return;
+    if (studio?.key("right")) return;
     if (scene === "deck" && pdf?.turn(1)) return;
     const parcel = PARCEL_ORDER[stopIndex];
     if (scene === "title" && entries.has(parcel)) showDeck(parcel);
@@ -219,6 +260,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
 
   function rewind() {
     if (back.disabled) return;
+    if (studio?.key("left")) return;
     if (scene === "deck" && pdf?.turn(-1)) return;
     showStop(scene === "deck" ? stopIndex : Math.max(0, stopIndex - 1));
   }
@@ -278,13 +320,15 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
   document.addEventListener("keydown", (event) => {
     if (!active || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "Escape" && !document.fullscreenElement) {
-      stop();
+      if (studio?.key("escape")) event.preventDefault();
+      else stop();
       return;
     }
     if (event.target.matches?.("input, select, textarea, audio, video, [contenteditable]")) return;
     if (event.key === " " && event.target.closest?.("button, a")) return;
     if (["ArrowRight", "PageDown", " "].includes(event.key)) {
       event.preventDefault();
+      if (event.key === " " && studio?.key("space")) return;
       advance();
     }
     if (["ArrowLeft", "PageUp"].includes(event.key)) {

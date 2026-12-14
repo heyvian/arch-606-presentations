@@ -51,6 +51,7 @@ body[data-view="program"] { overflow: hidden; background: #171a19; }
   object-fit: contain;
 }
 .program-stage > audio { width: min(90%, 460px); }
+.program-stage > .studio-frame { object-position: center; touch-action: none; user-select: none; }
 .program-stage .stage-placeholder { background: none; border: 0; }
 .program-stage .stage-icon { display: none; }
 
