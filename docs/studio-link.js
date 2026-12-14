@@ -65,7 +65,7 @@ function bindPointer(image, send, signal) {
   image.addEventListener("contextmenu", event => event.preventDefault(), { signal });
 }
 
-export function startStudioLink({ image, onStarted, onFrame, onFinished, onError }) {
+export function startStudioLink({ image, stage, onStarted, onFrame, onFinished, onError }) {
   const session = crypto.randomUUID();
   const controller = new AbortController();
   const { signal } = controller;
@@ -75,6 +75,9 @@ export function startStudioLink({ image, onStarted, onFrame, onFinished, onError
   let visible = false;
   let sending = false;
   let frameUrl;
+  let resizeObserver;
+  let viewportSupported = Boolean(stage);
+  let lastViewport;
 
   function detach() {
     connected = false;
@@ -83,6 +86,7 @@ export function startStudioLink({ image, onStarted, onFrame, onFinished, onError
 
   function close() {
     controller.abort();
+    resizeObserver?.disconnect();
     if (frameUrl) URL.revokeObjectURL(frameUrl);
     if (connected && !finished) detach();
   }
@@ -112,7 +116,39 @@ export function startStudioLink({ image, onStarted, onFrame, onFinished, onError
     }
   }
 
+  function measureViewport() {
+    if (!viewportSupported) return;
+    const bounds = stage.getBoundingClientRect();
+    const scale = Math.min(1, 16384 / Math.max(bounds.width, bounds.height));
+    const width = Math.round(bounds.width * scale), height = Math.round(bounds.height * scale);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 32 || height < 32 ||
+        (lastViewport?.width === width && lastViewport.height === height)) return;
+    lastViewport = { kind: "viewport", width, height };
+    return lastViewport;
+  }
+
+  async function postInput(command, timeout) {
+    if (command.kind === "viewport" && !viewportSupported) return;
+    try {
+      await request(session + "/input", signal, { method: "POST", body: JSON.stringify(command) }, timeout);
+    } catch (error) {
+      if (command.kind !== "viewport" || error.status !== 400 || error.message !== "invalid presentation input") throw error;
+      // Studio 1.0.74 streams a fixed-size image and rejects viewport input.
+      viewportSupported = false;
+      resizeObserver?.disconnect();
+    }
+  }
+
   async function readFrames() {
+    const initialViewport = measureViewport();
+    if (initialViewport) await postInput(initialViewport, FIRST_FRAME_TIMEOUT);
+    if (viewportSupported && !signal.aborted) {
+      resizeObserver = new ResizeObserver(() => {
+        const viewport = measureViewport();
+        if (viewport && !signal.aborted) enqueue(viewport);
+      });
+      resizeObserver.observe(stage);
+    }
     let lastFrame = performance.now();
     while (!signal.aborted) {
       let response;
@@ -151,9 +187,7 @@ export function startStudioLink({ image, onStarted, onFrame, onFinished, onError
   async function sendInputs() {
     sending = true;
     try {
-      while (!signal.aborted && inputs.length) {
-        await request(session + "/input", signal, { method: "POST", body: JSON.stringify(inputs.shift()) });
-      }
+      while (!signal.aborted && inputs.length) await postInput(inputs.shift());
     } catch (error) {
       try {
         if (!signal.aborted && await status()) fail(error);
@@ -165,13 +199,18 @@ export function startStudioLink({ image, onStarted, onFrame, onFinished, onError
     }
   }
 
-  function send(command) {
-    if (!visible || signal.aborted) return false;
-    // Preserve press/release and keyboard order while keeping one unsent
-    // cursor update during a drag on a busy computer.
-    if (command.action === "move" && inputs.at(-1)?.action === "move") inputs.pop();
+  function enqueue(command) {
+    const previous = inputs.at(-1);
+    // Replace adjacent unsent moves and sizes without reordering other input.
+    if ((command.action === "move" && previous?.action === "move") ||
+        (command.kind === "viewport" && previous?.kind === "viewport")) inputs.pop();
     inputs.push(command);
     if (!sending) sendInputs();
+  }
+
+  function send(command) {
+    if (!visible || signal.aborted) return false;
+    enqueue(command);
     return true;
   }
 

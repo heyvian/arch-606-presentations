@@ -2,7 +2,7 @@ import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
 import { startRiver } from "./river.js?v=crit-break-2";
-import { startStudioLink } from "./studio-link.js?v=studio-warmup";
+import { startStudioLink } from "./studio-link.js?v=studio-viewport";
 
 export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
   const root = document.getElementById("program");
@@ -45,10 +45,11 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     next.textContent = nextLabel;
   }
 
-  function message(text) {
+  function message(text, announce = false) {
     const element = document.createElement("p");
     element.className = "program-message";
     element.textContent = text;
+    if (announce) element.setAttribute("role", "status");
     stage.replaceChildren(element);
   }
 
@@ -185,10 +186,9 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
   function connectStudio(opening, handoff = false) {
     studio?.close();
     tools.replaceChildren();
-    message("Connecting to Poly Nation Studio…");
+    message("Connecting to Poly Nation Studio…", true);
     label("Parcel 4", "Next parcel", { forward: false });
-    hint.textContent = "Connecting to Poly Nation Studio on this computer…";
-    hint.hidden = false;
+    hint.hidden = true;
     const image = handoff ? null : new Image();
     if (image) {
       image.className = "studio-frame";
@@ -198,15 +198,16 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     }
     studio = startStudioLink({
       image,
+      stage: image ? stage : null,
       onStarted() {
         if (revision !== opening) return;
         if (handoff) {
           message(STUDIO_SLOT.label);
           label("Parcel 4", "Next parcel");
           hint.textContent = "Studio is presenting in its own window. Finish there to continue to Parcel 3.";
+          hint.hidden = false;
         } else {
-          message("Waiting for the first Studio frame…");
-          hint.textContent = "The live presentation will appear here.";
+          message("Waiting for the first Studio frame…", true);
         }
       },
       onFrame() {
