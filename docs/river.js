@@ -1,5 +1,5 @@
-import { createRiverTraffic, drawMapLife } from "./break-life.js?v=upstream";
-import { createIslandLife, drawCityTraffic } from "./break-city.js?v=centre-island";
+import { createRiverTraffic, drawMapLife } from "./break-life.js?v=sharp-plan";
+import { drawIslandLife, drawCityTraffic } from "./break-city.js?v=sharp-plan";
 
 // Coordinates follow the waterways in the supplied masterplan, from west to east.
 const MAIN_CHANNEL = [[19, 286], [84, 305], [151, 297], [212, 275], [270, 245], [310, 234],
@@ -30,9 +30,9 @@ function current(points, spacing, speed, spread, color) {
 
 const currents = [
   current(MAIN_CHANNEL, 27, 38, 19, "rgba(224, 250, 255, .32)"),
-  current(SOUTH_CHANNEL, 29, 31, 3, "rgba(235, 254, 255, .6)"),
-  current(INNER_CHANNEL, 22, 34, 5, "rgba(231, 250, 255, .53)"),
-  current(BACKWATER, 23, 24, 1.3, "rgba(231, 250, 255, .48)"),
+  current(SOUTH_CHANNEL, 29, 7, 3, "rgba(235, 254, 255, .36)"),
+  current(INNER_CHANNEL, 22, 4, 5, "rgba(231, 250, 255, .31)"),
+  current(BACKWATER, 23, 5, 1.3, "rgba(231, 250, 255, .33)"),
 ];
 
 function channelPoint(channel, position) {
@@ -73,14 +73,24 @@ export function startRiver(canvas) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const ctx = canvas.getContext("2d");
   const mask = new Image();
-  mask.src = "./assets/river-mask.png?v=centre-island";
+  mask.src = "./assets/river-mask.png?v=sharp-plan";
   let frame = 0;
   let stopped = false;
   let start;
-  canvas.width = mapWidth;
-  canvas.height = mapHeight;
   let drawTraffic = createRiverTraffic(currents, pointOnChannel);
-  const drawIsland = createIslandLife(mapWidth, mapHeight);
+
+  function resize() {
+    const { width } = canvas.getBoundingClientRect();
+    // Match the display density up to the resolution of the masterplan export.
+    const scale = Math.min(5, width * window.devicePixelRatio / mapWidth);
+    const pixelWidth = Math.max(1, Math.round(mapWidth * scale));
+    const pixelHeight = Math.max(1, Math.round(mapHeight * scale));
+    if (canvas.width === pixelWidth && canvas.height === pixelHeight) return;
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    ctx.setTransform(pixelWidth / mapWidth, 0, 0, pixelHeight / mapHeight, 0, 0);
+    if (reducedMotion.matches && mask.complete && mask.naturalWidth) draw(0, false);
+  }
 
   function draw(elapsed, move) {
     ctx.clearRect(0, 0, mapWidth, mapHeight);
@@ -93,7 +103,7 @@ export function startRiver(canvas) {
     ctx.drawImage(mask, 0, 0, mapWidth, mapHeight);
     ctx.globalCompositeOperation = "source-over";
     drawCityTraffic(ctx, elapsed);
-    drawIsland(ctx, elapsed);
+    drawIslandLife(ctx, elapsed);
     drawMapLife(ctx, elapsed);
   }
 
@@ -118,11 +128,15 @@ export function startRiver(canvas) {
 
   mask.addEventListener("load", updateMotion);
   reducedMotion.addEventListener("change", updateMotion);
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas, { box: "device-pixel-content-box" });
+  resize();
   updateMotion();
   return () => {
     stopped = true;
     cancelAnimationFrame(frame);
     reducedMotion.removeEventListener("change", updateMotion);
     mask.removeEventListener("load", updateMotion);
+    observer.disconnect();
   };
 }

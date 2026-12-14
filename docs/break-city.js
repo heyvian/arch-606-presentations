@@ -65,6 +65,7 @@ function service(points, stations, offset) {
 const services = [service([...upperTrack].reverse(), [579, 331], 10.5), service(lowerTrack, [331, 579], 9)];
 const bridgeSouth = route(southbound);
 const bridgeNorth = route(northbound);
+const southDepartures = [0, 15, 28, 41, 54, 67, 80, 93];
 
 function trainDistance(train, time) {
   let elapsed = (time + train.offset) % train.period;
@@ -88,7 +89,7 @@ function trainCar(ctx, path, distance) {
   const [x, y, direction] = poseAt(path, distance, 4.5);
   ctx.translate(x, y);
   ctx.rotate(direction);
-  ctx.fillStyle = "#0057a8";
+  ctx.fillStyle = "#104f83";
   ctx.fillRect(-4.4, -1.4, 8.8, 2.8);
   ctx.restore();
 }
@@ -154,7 +155,12 @@ export function drawCityTraffic(ctx, time) {
 
   roadVehicle(ctx, bridgeNorth, ((time + 4) % 27) * 25, time, "#718485");
   roadVehicle(ctx, bridgeNorth, ((time + 14) % 27) * 21, time, "#957854");
-  const chase = (time % 103 - 7) * 39;
+  const cycle = time % 103;
+  // Leave a gap in the southbound schedule for the chase.
+  for (const [index, departure] of southDepartures.entries()) {
+    roadVehicle(ctx, bridgeSouth, (cycle - departure) * 24, time, index % 2 ? "#856147" : "#576e7c");
+  }
+  const chase = (cycle - 7) * 39;
   roadVehicle(ctx, bridgeSouth, chase, time, "#713f63");
   roadVehicle(ctx, bridgeSouth, chase - 15, time, "#f6f3ec", true);
 }
@@ -277,30 +283,23 @@ function person(ctx, x, y, time, color) {
   dot(ctx, x, y - .33, .38, "#9c735a");
 }
 
-export function createIslandLife(width, height) {
-  const facilities = document.createElement("canvas");
-  facilities.width = width;
-  facilities.height = height;
-  paintIsland(facilities.getContext("2d"));
-
-  return (ctx, time) => {
-    ctx.drawImage(facilities, 0, 0);
-    for (const { x, y, step, phase, color } of visitors) {
-      person(ctx, x + Math.sin(time * 1.45 + phase) * step,
-        y + Math.sin(time * 1.19 + phase) * step, time * 4.4 + phase, color);
+export function drawIslandLife(ctx, time) {
+  paintIsland(ctx);
+  for (const { x, y, step, phase, color } of visitors) {
+    person(ctx, x + Math.sin(time * 1.45 + phase) * step,
+      y + Math.sin(time * 1.19 + phase) * step, time * 4.4 + phase, color);
+  }
+  for (const [row, { count, path }] of promenades.entries()) {
+    const circuit = path.length * 2;
+    for (let index = 0; index < count; index++) {
+      const pace = 1.9 + (index * .618 % 1) * 1.6;
+      const start = circuit * (index + (index * .414 % 1)) / count + row * 13;
+      const progress = (time * pace + start) % circuit;
+      const outgoing = progress <= path.length;
+      const [x, y, facing] = poseAt(path, outgoing ? progress : circuit - progress);
+      const lane = (outgoing ? 1 : -1) * (1.05 + index % 3 * .4);
+      dot(ctx, x - Math.sin(facing) * lane, y + Math.cos(facing) * lane,
+        .43 + index % 3 * .06, palette[(index + row) % palette.length]);
     }
-    for (const [row, { count, path }] of promenades.entries()) {
-      const circuit = path.length * 2;
-      for (let index = 0; index < count; index++) {
-        const pace = 1.9 + (index * .618 % 1) * 1.6;
-        const start = circuit * (index + (index * .414 % 1)) / count + row * 13;
-        const progress = (time * pace + start) % circuit;
-        const outgoing = progress <= path.length;
-        const [x, y, facing] = poseAt(path, outgoing ? progress : circuit - progress);
-        const lane = (outgoing ? 1 : -1) * (1.05 + index % 3 * .4);
-        dot(ctx, x - Math.sin(facing) * lane, y + Math.cos(facing) * lane,
-          .43 + index % 3 * .06, palette[(index + row) % palette.length]);
-      }
-    }
-  };
+  }
 }

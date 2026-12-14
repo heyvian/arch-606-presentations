@@ -85,9 +85,10 @@ function fireboat(ctx) {
 }
 
 function spray(ctx, time, source, target) {
-  const [x, y, angle] = source;
-  const fromX = x + Math.cos(angle) * 4.75;
-  const fromY = y + Math.sin(angle) * 4.75;
+  const [x, y, angle] = source.pose;
+  const nozzle = source.length / 4;
+  const fromX = x + Math.cos(angle) * nozzle;
+  const fromY = y + Math.sin(angle) * nozzle;
   const [toX, toY] = target;
   const dx = toX - fromX;
   const dy = toY - fromY;
@@ -148,12 +149,14 @@ function ogopogo(ctx, time) {
 }
 
 export function createRiverTraffic([main, south, inner], pointOnChannel) {
+  // The north bank gives the masterplan a scale of about 0.4 drawing pixels per metre.
+  const pixelsPerMetre = .4;
   const riders = [
-    { draw: kayak, channel: main, length: 13, progress: .21, pace: 20, lane: 10, color: "#ff9e4e" },
-    { draw: kayak, channel: main, length: 11, progress: .23, pace: 16, lane: 17, color: "#f5dd72" },
-    { draw: canoe, channel: main, length: 16, progress: .41, pace: 15, lane: -14, color: "#f6a165" },
-    { draw: canoe, channel: inner, length: 14, progress: .52, pace: 10, lane: 1, color: "#eaa462" },
-    { draw: fireboat, channel: main, length: 19, progress: .16, pace: 34, upstreamPace: 27, travel: 1, lane: 1 },
+    { draw: kayak, channel: main, length: 4.8 * pixelsPerMetre, progress: .21, pace: 20, lane: 10, color: "#ff9e4e" },
+    { draw: kayak, channel: main, length: 4.1 * pixelsPerMetre, progress: .23, pace: 16, lane: 17, color: "#f5dd72" },
+    { draw: canoe, channel: main, length: 5.4 * pixelsPerMetre, progress: .41, pace: 15, lane: -14, color: "#f6a165" },
+    { draw: canoe, channel: inner, length: 5 * pixelsPerMetre, progress: .52, pace: 10, lane: 1, color: "#eaa462" },
+    { draw: fireboat, channel: main, length: 11 * pixelsPerMetre, progress: .16, pace: 34, upstreamPace: 27, travel: 1, lane: 1 },
     { draw: beaver, channel: south, length: 8, progress: .34, pace: 6, lane: -1.7 },
     { draw: beaver, channel: main, length: 8, progress: .55, pace: 5, lane: 21 },
     { draw: ogopogo, channel: main, length: 28, progress: .63, pace: 12, lane: -5 },
@@ -165,7 +168,7 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
     previous = time;
     const positions = riders.map((rider) => {
       const { channel, draw, length, pace, lane, color } = rider;
-      const margin = length;
+      const margin = draw === fireboat ? length * 4 : length;
       if (move) {
         const travel = rider.travel ?? 1;
         const front = riders.find((other) => {
@@ -201,7 +204,7 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
       ctx.scale(length / 16, length / 16);
       draw(ctx, time, color);
       ctx.restore();
-      return { channel, draw, pose, distance, visibility: visibility * edgeFade };
+      return { channel, draw, pose, distance, length, visibility: visibility * edgeFade };
     });
     if (move) {
       const responder = positions.find(({ draw }) => draw === fireboat);
@@ -215,7 +218,7 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
         }))
         .filter(({ gap, range }) => gap < 17 && range < 24)
         .sort((left, right) => left.range - right.range)[0];
-      if (nearby && responder.visibility > .65) spray(ctx, time, responder.pose, nearby.pose);
+      if (nearby && responder.visibility > .65) spray(ctx, time, responder, nearby.pose);
     }
   };
 }

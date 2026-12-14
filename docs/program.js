@@ -1,7 +1,7 @@
 import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
-import { startRiver } from "./river.js?v=upstream";
+import { startRiver } from "./river.js?v=sharp-plan";
 import { startStudioLink } from "./studio-link.js?v=studio-viewport";
 
 export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
@@ -62,7 +62,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     caption.className = "title-caption";
     heading.textContent = `Parcel ${parcel}`;
     art.className = "title-river";
-    art.src = "./assets/title-river.webp";
+    art.src = "./assets/title-river.webp?v=sharp-plan";
     art.alt = "";
     caption.append(heading);
     const presenter = document.createElement("p");
@@ -83,7 +83,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     heading.className = "sr-only";
     heading.textContent = "Break";
     frame.className = "program-map-frame";
-    art.src = "./assets/break-masterplan.webp?v=centre-island";
+    art.src = "./assets/break-masterplan.webp?v=sharp-plan";
     art.alt = "Masterplan showing the river, canals, and proposed street and rail alignments";
     water.setAttribute("aria-hidden", "true");
     frame.append(art, water);
