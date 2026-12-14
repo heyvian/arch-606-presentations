@@ -43,58 +43,53 @@ function wake(ctx, strength) {
   ctx.restore();
 }
 
-function hull(ctx, fill) {
-  oval(ctx, -.2, 0, 7.8, 2.6, "#263541");
-  oval(ctx, 0, 0, 7.2, 1.9, fill);
+function hull(ctx, fill, rise) {
+  // The hull sits on the route's waterline at y=0.
+  polygon(ctx,[[-8,-rise*.71],[-5.9,-rise],[5.8,-rise],[8,-rise*.85],[5.9,.7],[-6,.66]],"#263541");
+  polygon(ctx,[[-7.25,-rise*.63],[-5.7,-rise+.36],[5.56,-rise+.36],[7.2,-rise*.76],[5.64,.13],[-5.65,.08]],fill);
+  stripe(ctx, -6, .68, 6, .68, "#b9ebee", .38);
 }
 
-function paddle(ctx, x, time, long) {
+function paddler(ctx, x, time, color, long) {
+  polygon(ctx,[[x-1.3,-1.1],[x-.92,-3.5],[x+.29,-3.57],[x+1.3,-1.1]],color);
+  oval(ctx,x-.31,-4.02,.66,.73,"#ffe0b7");
   ctx.save();
-  ctx.translate(x, 0);
-  ctx.rotate(Math.sin(time) * .67);
-  const reach = long ? 4.2 : 3.25;
-  stripe(ctx, 0, -reach, 0, reach, "#f8e5c6", .85);
-  oval(ctx, 0, -reach, .67, 1.3, "#fff4d5");
-  if (long) oval(ctx, 0, reach, .67, 1.3, "#fff4d5");
+  ctx.translate(x+.42, -2.0);
+  ctx.rotate(.46 + Math.sin(time)*.58);
+  const reach = long ? 3.45 : 2.85;
+  stripe(ctx, 0, -reach, 0, reach, "#f8e5c6", .44);
+  oval(ctx, 0, reach, .46, .9, "#fff4d5");
+  if (long) oval(ctx, 0, -reach, .46, .9, "#fff4d5");
   ctx.restore();
 }
 
 function kayak(ctx, time, color) {
-  wake(ctx, .56);
-  hull(ctx, color);
-  oval(ctx, -.4, 0, 1.85, 1.25, "#22343d");
-  oval(ctx, .6, 0, .64, .64, "#ffe0b7");
-  paddle(ctx, -.35, time * 5, true);
+  paddler(ctx, -.35, time*5, "#f65e44", true);
+  hull(ctx, color, 1.35);
 }
 
 function canoe(ctx, time, color) {
-  wake(ctx, .48);
-  hull(ctx, color);
-  oval(ctx, -.1, 0, 5.15, 1.34, "#45372d");
-  for (const x of [-2.45, 2.05]) {
-    oval(ctx, x, 0, 1, .87, "#f4d5a3");
-    paddle(ctx, x, time * 3.4 + x * .6, false);
-  }
+  for (const x of [-3.1,2.65]) paddler(ctx,x,time*3.4+x*.6,"#38869a",false);
+  hull(ctx, color, 2);
 }
 
-function fireboat(ctx) {
-  wake(ctx, .83);
-  polygon(ctx, [[-7, -2.8], [2.6, -2.9], [7.5, -1.25], [8.7, 0], [7.5, 1.25], [2.6, 2.9], [-7, 2.8]], "#9f392f");
-  polygon(ctx, [[-6.4, -2.05], [2.6, -2.05], [7.5, 0], [2.6, 2.05], [-6.4, 2.05]], "#ffefd7");
-  ctx.fillStyle = "#bf4937";
-  ctx.fillRect(-3.15, -1.76, 4.3, 3.52);
-  ctx.fillStyle = "#476a76";
-  ctx.fillRect(.6, -1.45, .83, 2.9);
+function fireboat(ctx, time) {
+  polygon(ctx,[[-7.5,-2.45],[4.9,-2.45],[8.7,-3.28],[7.35,-.36],[5.65,1.25],[-6,1.25]],"#a23a31");
+  polygon(ctx,[[-7.3,-1.5],[5.2,-1.5],[8.2,-2.66],[7.8,-1.5],[5.3,-.65],[-7,-.65]],"#ffeed3");
+  polygon(ctx,[[-3.95,-2.3],[-3.75,-5.6],[1.25,-5.6],[3.2,-3.9],[3.2,-2.3]],"#d45847");
+  polygon(ctx,[[-3.35,-5.09],[1,-5.09],[2.24,-3.9],[-3.35,-3.9]],"#345769");
+  stripe(ctx,-1.7,-5.1,-1.7,-3.85,"#e3bfb0",.31);
+  stripe(ctx,-3.98,-5.62,1.32,-5.62,"#ffefe3",.55);
+  stripe(ctx,-.7,-5.9,.72,-5.9,Math.floor(time*7)%2 ? "#ffccb9" : "#b24743",.52);
   ctx.fillStyle = "#dfa661";
-  ctx.fillRect(-5.75, -.94, 1.63, 1.88);
-  oval(ctx, 4, 0, .71, .64, "#896a51");
+  ctx.fillRect(-6,-3.23,1.4,.8);
+  stripe(ctx,-6,-3.23,-4.95,-3.23,"#ffe2a1",.23);
 }
 
 function spray(ctx, time, source, target) {
   const [x, y, angle] = source.pose;
-  const nozzle = source.length / 4;
-  const fromX = x + Math.cos(angle) * nozzle;
-  const fromY = y + Math.sin(angle) * nozzle;
+  const fromX = x + (Math.cos(angle) < 0 ? -1 : 1) * source.length * .14;
+  const fromY = y - source.length * .23;
   const [toX, toY] = target;
   const dx = toX - fromX;
   const dy = toY - fromY;
@@ -154,6 +149,12 @@ function ogopogo(ctx, time) {
   stripe(ctx, 5.4, -.55 - y * .5, 5.2, -1.67 - y * .5, "#294945", .5);
 }
 
+const boatStyles = new Map([
+  [kayak, { size: 4.5, wake: .56 }],
+  [canoe, { size: 4.5, wake: .48 }],
+  [fireboat, { size: 5.2, wake: .83 }],
+]);
+
 export function createRiverTraffic([main, south, inner], pointOnChannel) {
   const riders = [
     { draw: kayak, channel: main, length: 4.8 * pixelsPerMetre, progress: .21, pace: 20, lane: 10, color: "#ff9e4e" },
@@ -204,8 +205,18 @@ export function createRiverTraffic([main, south, inner], pointOnChannel) {
       ctx.save();
       ctx.globalAlpha *= visibility * edgeFade;
       ctx.translate(x, y);
-      ctx.rotate(direction);
-      const scale = length * (draw === beaver ? 7 : draw === ogopogo ? 4.5 : activityScale) / 16;
+      const boat = boatStyles.get(draw);
+      const size = boat?.size ?? (draw === beaver ? 7 : 4.5);
+      const scale = length * size / 16;
+      if (boat) {
+        ctx.save();
+        ctx.rotate(direction);
+        ctx.scale(length * activityScale / 16, length * activityScale / 16);
+        wake(ctx, boat.wake);
+        ctx.restore();
+        // Keep the side elevation upright while the route and wake turn in plan.
+        ctx.scale(Math.cos(direction) < 0 ? -1 : 1,1);
+      } else ctx.rotate(direction);
       ctx.scale(scale, scale);
       draw(ctx, time, color);
       ctx.restore();
@@ -354,18 +365,22 @@ function gulls(ctx, time) {
   }
 }
 
-function pterodactyl(ctx, x, y, time) {
-  const scale = 10 * pixelsPerMetre * 5 / 27;
+function pterodactyl(ctx, x, y, time, shadow = false) {
+  const scale = shadow ? 4.6 : 3.7, shade = "#202e3b";
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(.12 + .14 * Math.sin(time * .72));
   ctx.scale(scale, scale);
+  if (shadow) {
+    ctx.globalAlpha *= .17;
+    ctx.filter = "blur(4px)";
+  }
   const reach = .87 + .13 * Math.cos(time * 4);
   for (const side of [-1, 1]) {
     ctx.save();
     ctx.scale(1, side * reach);
     // Bent forelimb, a long wing finger, and a continuous membrane down to the hip.
-    ctx.fillStyle = "#937161";
+    ctx.fillStyle = shadow ? shade : "#937161";
     ctx.beginPath();
     ctx.moveTo(1.9, .9);
     ctx.quadraticCurveTo(3.75, 3.5, 3.05, 6.2);
@@ -374,15 +389,18 @@ function pterodactyl(ctx, x, y, time) {
     ctx.lineTo(-3.35, .74);
     ctx.closePath();
     ctx.fill();
-    stripe(ctx, 1.9, .9, 3.05, 6.2, "#614d48", .82);
-    stripe(ctx, 3.05, 6.2, -2.2, 13.5, "#614d48", .76);
-    stripe(ctx, -2.3, .77, -4.55, 2.5, "#614d48", .78);
+    if (!shadow) {
+      stripe(ctx, 1.9, .9, 3.05, 6.2, "#614d48", .82);
+      stripe(ctx, 3.05, 6.2, -2.2, 13.5, "#614d48", .76);
+    }
     ctx.restore();
   }
   polygon(ctx, [[-4.5, 0], [-1.8, -1.34], [1.6, -1.13], [4.5, -.68], [6.4, -.88],
-    [10.5, 0], [6.4, .88], [4.5, .68], [1.6, 1.13], [-1.8, 1.34]], "#694e45");
-  polygon(ctx, [[6.2, -.72], [2.3, -1.68], [4.3, .16], [6.3, .6]], "#bc785e");
-  stripe(ctx, 7.2, .1, 10.25, 0, "#d09a75", .5);
+    [10.5, 0], [6.4, .88], [4.5, .68], [1.6, 1.13], [-1.8, 1.34]], shadow ? shade : "#694e45");
+  if (!shadow) {
+    polygon(ctx, [[6.2, -.72], [2.3, -1.68], [4.3, .16], [6.3, .6]], "#bc785e");
+    stripe(ctx, 7.2, .1, 10.25, 0, "#d09a75", .5);
+  }
   ctx.restore();
 }
 
@@ -391,14 +409,20 @@ export function drawMapLife(ctx, time) {
   ctx.beginPath();
   ctx.rect(22, 54, 936, 526);
   ctx.clip();
+  const elapsed = time % 231 - 93;
+  const duration = 8.5;
+  const shadowLead = 2.4;
+  const shadow = (elapsed + shadowLead) / duration;
+  const visit = elapsed / duration;
+  const flightX = progress => -85 + progress * 1150;
+  const flightY = progress => 211 + 29 * Math.sin(progress * 1.75);
+  if (shadow >= 0 && shadow < 1)
+    pterodactyl(ctx, flightX(shadow), flightY(shadow) + 94, time + shadowLead, true);
   geese(ctx, time);
   magpies(ctx, time);
   ravens(ctx, time);
   gulls(ctx, time);
 
-  const visit = (time % 231 - 93) / 8.5;
-  if (visit >= 0 && visit < 1) {
-    pterodactyl(ctx, visit * 1050 - 24, 119 + 60 * Math.sin(visit * 1.45), time);
-  }
+  if (visit >= 0 && visit < 1) pterodactyl(ctx, flightX(visit), flightY(visit), time);
   ctx.restore();
 }
