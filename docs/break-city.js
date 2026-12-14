@@ -1,4 +1,4 @@
-import { pixelsPerMetre } from "./break-life.js?v=river-life";
+import { pixelsPerMetre } from "./break-life.js?v=beach-stations";
 
 // The two rail centerlines and the Crowchild approaches are traced from the masterplan.
 const upperTrack = [[22, 575], [70, 561], [120, 539], [170, 511.4], [220, 480.8],
@@ -121,22 +121,113 @@ function fillPolygon(ctx, points, color) {
   ctx.fill();
 }
 
-function stationRoofs(ctx) {
-  const roof = "#7d2a2a";
-  fillPolygon(ctx, [[316, 409.7], [343.9, 400.7], [346.7, 409.1], [318.7, 418.1]], roof);
-  fillPolygon(ctx, [[552.1, 401.8], [589.2, 402.3], [589.2, 399.7], [605.3, 399.8],
-    [605.3, 402.7], [609.3, 402.8], [609.2, 409.3], [605.2, 409.2], [605.2, 411.8],
-    [589, 411.6], [589, 408.8], [552, 408.3]], roof);
-  ctx.strokeStyle = "rgba(255, 213, 174, .57)";
-  ctx.lineWidth = .7;
-  ctx.beginPath();
-  ctx.moveTo(317.7, 411.2);
-  ctx.lineTo(343.5, 402.8);
-  ctx.moveTo(553.4, 403.3);
-  ctx.lineTo(588.7, 403.9);
-  ctx.moveTo(590.8, 401.2);
-  ctx.lineTo(603.8, 401.4);
-  ctx.stroke();
+function stationCutout(ctx, x, y, span, angle, style) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const left = -span / 2;
+  const right = span / 2;
+  const front = 5.8;
+  const back = -5.8;
+  const top = 12.8;
+  const project = (u, v, height) => [x + u * cos - v * sin, y + u * sin + v * cos - height];
+  const face = (color, corners) => fillPolygon(ctx, corners.map((point) => project(...point)), color);
+
+  face("rgba(63, 51, 48, .24)", [[left - 1, front, 0], [right + 1, front, 0],
+    [right + 5, front + 3.3, 0], [left + 3, front + 3.3, 0]]);
+  face("#e5be9c", [[left - .7, back, 1.5], [right + .7, back, 1.5],
+    [right + .7, front + .7, 1.5], [left - .7, front + .7, 1.5]]);
+  face("#936252", [[left - .7, front + .7, 0], [right + .7, front + .7, 0],
+    [right + .7, front + .7, 1.5], [left - .7, front + .7, 1.5]]);
+  face(style.side, [[right, back, 1.5], [right, front, 1.5],
+    [right, front, top], [right, back, top]]);
+  face(style.frame, [[left, front, 1.5], [right, front, 1.5],
+    [right, front, top], [left, front, top]]);
+
+  const bayWidth = (span - 10) / style.bays;
+  for (let bay = 0; bay < style.bays; bay++) {
+    const start = left + 5 + bay * bayWidth;
+    const end = start + bayWidth - .78;
+    face(style.glass, [[start, front, 4.2], [end, front, 4.2],
+      [end, front, 10.6], [start, front, 10.6]]);
+    face(style.reflection, [[start, front, 7.45], [end - 1.08, front, 10.6],
+      [end, front, 10.6], [end, front, 9.5], [start, front, 6.2]]);
+  }
+  face(style.accent, [[left + 1, front, 2.5], [left + 4.15, front, 2.5],
+    [left + 4.15, front, 11.4], [left + 1, front, 11.4]]);
+  face(style.accent, [[right - 3.3, front, 2.5], [right - .8, front, 2.5],
+    [right - .8, front, 11.4], [right - 3.3, front, 11.4]]);
+
+  face(style.roofEdge, [[left - 1.3, front + .35, top - .85], [right + 1, front + .35, top - .85],
+    [right + 1, front + .35, top + .65], [left - 1.3, front + .35, top + .65]]);
+  face(style.roof, [[left - 1.3, back - .6, top + style.rise], [right + 1, back - .6, top + style.rise],
+    [right + 1, front + .35, top + .65], [left - 1.3, front + .35, top + .65]]);
+  face("#f0d4b2", [[left - 1.3, front + .35, top + .45], [right + 1, front + .35, top + .45],
+    [right + 1, front + .35, top + .85], [left - 1.3, front + .35, top + .85]]);
+}
+
+function sunaltaCutout(ctx) {
+  // Glass concourse, timber soffit and stepped louvered hall of Calgary's Sunalta station.
+  // Reference: https://commons.wikimedia.org/wiki/File:Sunalta_LRT.JPG
+  const project = (u, v, h) => [580.2 + u + .28 * v, 408.5 + .018 * u + .5 * v - h];
+  const face = (color, corners) => fillPolygon(ctx, corners.map((point) => project(...point)), color);
+  const panel = (color, left, right, bottom, top, depth = 4.9) =>
+    face(color, [[left, depth, bottom], [right, depth, bottom], [right, depth, top], [left, depth, top]]);
+
+  face("rgba(59, 55, 47, .23)", [[-29.5, 4.6, 0], [29.6, 4.6, 0],
+    [34.8, 8, 0], [-24.3, 8, 0]]);
+  face("#c6b1a2", [[-28.8, -4.4, 0], [29, -4.4, 0], [29, 6.2, 0], [-28.8, 6.2, 0]]);
+  for (const column of [-27, -20, -13, -6]) {
+    panel("#f2e8d5", column, column + .94, 0, 7.4);
+    panel("#98958a", column + .74, column + 1.08, 0, 7.4);
+  }
+  panel("#794a37", -29.1, -4.6, 6.2, 9.25);
+  panel("#79a3ad", -29.1, -4.6, 9.25, 13.9);
+  for (let x = -28.8; x < -6; x += 3.1) {
+    face("#d4e4e2", [[x, 4.9, 9.3], [x + .58, 4.9, 9.3], [x + 2, 4.9, 13.9],
+      [x + 1.42, 4.9, 13.9]]);
+  }
+  face("#a7b4b4", [[-29.1, 4.9, 13.9], [-4.6, 4.9, 13.9],
+    [-4.6, -4.35, 14.6], [-29.1, -4.35, 14.6]]);
+
+  const left = -5.3;
+  const right = 29.2;
+  const roof = 23.6;
+  face("#65828a", [[right, 4.9, 0], [right, -5, 0], [right, -5, roof], [right, 4.9, roof]]);
+  face("#d2dfdc", [[left, 4.9, roof], [right, 4.9, roof], [right, -5, roof], [left, -5, roof]]);
+  panel("#476b75", left, right, .6, roof);
+  panel("#7396a2", left + .9, right - 1, 4.1, 17.8);
+  panel("#a2bbbe", left, right, 20.4, roof);
+
+  // The diagonal lower edge exposes the tall entrance glazing below the louvers.
+  const fascia = [[left, 4.9, 13.8], [1, 4.9, 13.8], [17.1, 4.9, 5.5],
+    [right, 4.9, 5.5], [right, 4.9, 21.1], [left, 4.9, 21.1]];
+  ctx.save();
+  face("#a4b7b9", fascia);
+  ctx.clip();
+  for (let height = 6.2; height < 21; height += 2.05) {
+    panel("#51646b", left, right, height, height + .56);
+    panel("#e1e7e4", left, right, height + .54, height + .81);
+  }
+  ctx.restore();
+  face("#ecede3", [[left, 4.9, 13.55], [1, 4.9, 13.55], [17.1, 4.9, 5.24],
+    [right, 4.9, 5.24], [right, 4.9, 5.8], [17.1, 4.9, 5.8],
+    [1, 4.9, 14.11], [left, 4.9, 14.11]]);
+  for (let x = left; x < right; x += 4.3) panel("#dfe9e5", x, x + .51, .6, roof);
+  panel("#243c58", .4, 12.6, 1.8, 3.65);
+  ctx.save();
+  ctx.fillStyle = "#f8f5e8";
+  ctx.font = "700 1.7px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("SUNALTA", ...project(6.5, 4.9, 2.16));
+  ctx.restore();
+}
+
+function railStations(ctx) {
+  stationCutout(ctx, 331.4, 409.6, 34.6, -.31, {
+    bays: 4, side: "#755653", frame: "#9a5652", glass: "#6d9b91",
+    reflection: "#a9c4ab", accent: "#c87959", roof: "#b76a61", roofEdge: "#814f4b", rise: 5.1,
+  });
+  sunaltaCutout(ctx);
 }
 
 function roadVehicle(ctx, path, distance, time, color, police = false) {
@@ -186,7 +277,7 @@ export function drawCityTraffic(ctx, time) {
     for (const offset of [-9.2, 0, 9.2]) trainCar(ctx, train.path, middle + offset * trainScale, offset > 0);
   }
   ctx.restore();
-  stationRoofs(ctx);
+  railStations(ctx);
 
   roadVehicle(ctx, bridgeNorth, ((time + 4) % 27) * 25, time, "#718485");
   roadVehicle(ctx, bridgeNorth, ((time + 14) % 27) * 21, time, "#957854");
@@ -225,7 +316,7 @@ function truck(ctx, x, y, angle, color) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.scale(6.6 * pixelsPerMetre / 8.25, 2.6 * pixelsPerMetre / 3.2);
+  ctx.scale(10.5 * pixelsPerMetre / 8.25, 4.2 * pixelsPerMetre / 3.2);
   structure(ctx, 0, 0, 7, 3.2, 0, color);
   ctx.fillStyle = "#e9efe7";
   ctx.fillRect(2.7, -1.35, 2.05, 2.7);
@@ -240,8 +331,56 @@ const palette = ["#476b70", "#b45e49", "#57475e", "#587249", "#925955", "#6e7357
 const foodTrucks = [[425, 268.6, .08, "#d67c55"], [435.5, 269, .09, "#6b9b8d"], [446, 270, .11, "#bd6374"]];
 const tents = [[430, 274.8, .1, "#d0a253"], [440, 276, .1, "#c47069"], [450, 276, .16, "#8e7aa0"],
   [477, 274.2, -.08, "#d09254"], [484, 274, -.07, "#c48564"], [491, 273.6, -.1, "#75a292"]];
-const beachUmbrellas = [[453, 293.6, "#d87e66"], [460.5, 290.7, "#71999b"],
-  [469, 295.7, "#d9a354"], [478, 301.7, "#b985a7"]];
+const beachUmbrellas = [[453, 293.6, "#d87e66"], [478, 301.7, "#b985a7"]];
+
+function leaningBeachUmbrella(ctx) {
+  ctx.save();
+  ctx.translate(467.5, 301.5);
+  ctx.fillStyle = "rgba(93, 63, 55, .24)";
+  ctx.beginPath();
+  ctx.ellipse(2.9, -.88, 9.1, 2.45, .13, 0, Math.PI * 2);
+  ctx.fill();
+  dot(ctx, .16, .15, .91, "#b79a72");
+  ctx.strokeStyle = "#574144";
+  ctx.lineCap = "round";
+  ctx.lineWidth = 1.04;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-9.3, -17.4);
+  ctx.stroke();
+  ctx.strokeStyle = "#f7dbac";
+  ctx.lineWidth = .34;
+  ctx.beginPath();
+  ctx.moveTo(-.18, -.37);
+  ctx.lineTo(-9.48, -17.57);
+  ctx.stroke();
+
+  const rim = (index) => {
+    const angle = index * Math.PI / 4;
+    return [-6.1 + 11.3 * Math.cos(angle) + .65 * Math.sin(angle),
+      -10.9 + 3.5 * Math.sin(angle) + .82 * Math.cos(angle)];
+  };
+  const panels = ["#e4685b", "#fff0c9", "#d95253", "#ffe1a4",
+    "#bb464c", "#f7d995", "#ba5557", "#ffe8ba"];
+  ctx.fillStyle = "#924045";
+  ctx.beginPath();
+  ctx.ellipse(-6.1, -10.7, 11.3, 3.52, .072, 0, Math.PI * 2);
+  ctx.fill();
+  for (const index of [4, 5, 6, 7, 0, 1, 2, 3]) {
+    const [startX, startY] = rim(index);
+    const [middleX, middleY] = rim(index + .5);
+    const [endX, endY] = rim(index + 1);
+    ctx.fillStyle = panels[index];
+    ctx.beginPath();
+    ctx.moveTo(-9.3, -17.4);
+    ctx.quadraticCurveTo((startX - 9.3) / 2, (startY - 17.4) / 2 - .62, startX, startY);
+    ctx.quadraticCurveTo(middleX, middleY + .56, endX, endY);
+    ctx.quadraticCurveTo((endX - 9.3) / 2, (endY - 17.4) / 2 - .62, -9.3, -17.4);
+    ctx.fill();
+  }
+  dot(ctx, -9.3, -17.4, .47, "#f4cd8c");
+  ctx.restore();
+}
 
 function festivalStage(ctx, x, y, time) {
   const at = (u, v, h) => [x + .67 * (.92 * u - .64 * v), y + .67 * (.18 * u + .32 * v - .52 * h)],
@@ -278,27 +417,35 @@ function festivalStage(ctx, x, y, time) {
 }
 
 function waterfrontCafe(ctx) {
-  structure(ctx, 567.8, 275.8, 9.6, 4.4, -.39, "#668984");
+  ctx.save();
+  ctx.translate(567.8, 274.8);
+  ctx.rotate(-.39);
+  structure(ctx, 0, 0, 15.8, 6.6, 0, "#668984");
+  ctx.fillStyle = "#405f60";
+  ctx.fillRect(-7.9, 2.15, 15.8, 1.15);
+  ctx.fillStyle = "#b8d4ca";
+  for (const x of [-6.9, -4.9, -2.9, -.9, 1.1, 3.1, 5.1]) ctx.fillRect(x, 2.36, 1.46, .58);
+  ctx.restore();
   ctx.save();
   ctx.translate(569.5, 280.8);
   ctx.rotate(-.39);
   ctx.fillStyle = "#ddc6a2";
   ctx.beginPath();
-  ctx.roundRect(-6, -2, 12, 4, .55);
+  ctx.roundRect(-8.65, -2.9, 17.3, 5.8, .73);
   ctx.fill();
-  for (const [x, y, color] of [[-4.45, -.32, "#c97760"], [-1.65, .34, "#edc06f"],
-    [1.18, -.37, "#849d8b"], [4.05, .29, "#c97760"]]) {
-    dot(ctx, x - .68, y + .14, .18, "#705849");
-    dot(ctx, x + .67, y - .12, .18, "#705849");
-    dot(ctx, x + .12, y + .19, .59, "rgba(86, 68, 53, .25)");
-    dot(ctx, x, y, .55, color);
-    dot(ctx, x - .15, y - .14, .19, "#fbecd5");
+  for (const [x, y, color] of [[-6.38, -.58, "#c97760"], [-3.12, .56, "#edc06f"],
+    [.22, -.57, "#849d8b"], [3.46, .51, "#c97760"], [6.6, -.48, "#849d8b"]]) {
+    dot(ctx, x - .94, y + .17, .24, "#705849");
+    dot(ctx, x + .91, y - .18, .24, "#705849");
+    dot(ctx, x + .18, y + .26, .82, "rgba(86, 68, 53, .25)");
+    dot(ctx, x, y, .79, color);
+    dot(ctx, x - .21, y - .18, .27, "#fbecd5");
   }
   ctx.fillStyle = "#82694d";
-  ctx.fillRect(-5.3, 1.22, 2.1, .48);
-  ctx.fillRect(3.3, 1.22, 2.1, .48);
-  for (const x of [-5.04, -4.43, -3.82, -3.51, 3.57, 4.08, 4.7, 5.14]) {
-    dot(ctx, x, 1.42, .28, "#769169");
+  ctx.fillRect(-7.5, 1.8, 3, .58);
+  ctx.fillRect(4.5, 1.8, 3, .58);
+  for (const x of [-7.21, -6.44, -5.64, -4.83, 4.81, 5.61, 6.49, 7.21]) {
+    dot(ctx, x, 2.06, .37, "#769169");
   }
   ctx.restore();
 }
@@ -319,24 +466,24 @@ function paintIsland(ctx, time) {
   festivalStage(ctx, 529, 282, time);
   for (const [x, y, angle, color] of foodTrucks) truck(ctx, x, y, angle, color);
   for (const [x, y, angle, color] of tents) {
-    structure(ctx, x, y, 1.6, 1.4, angle, color);
-    dot(ctx, x, y, .22, "#fff1d6");
+    structure(ctx, x, y, 2.6, 2.15, angle, color);
+    dot(ctx, x, y, .32, "#fff1d6");
   }
 
   waterfrontCafe(ctx);
   for (const [x, y, color] of beachUmbrellas) {
-    dot(ctx, x + .15, y + .2, .58, "rgba(80, 65, 49, .21)");
-    dot(ctx, x, y, .54, color);
-    dot(ctx, x - .12, y - .12, .18, "#fbecd5");
+    dot(ctx, x + .23, y + .3, .9, "rgba(80, 65, 49, .21)");
+    dot(ctx, x, y, .86, color);
+    dot(ctx, x - .19, y - .19, .27, "#fbecd5");
   }
   for (const [x, y, color] of [[449.8, 295.5, "#b78297"], [458, 295.7, "#d6a14e"],
     [464.6, 298.7, "#a56c63"], [473.3, 300.7, "#7b9390"], [485.4, 304.7, "#a58693"]]) {
-    structure(ctx, x, y, .76, .4, .22, color);
+    structure(ctx, x, y, 1.16, .6, .22, color);
   }
-  structure(ctx, 455.7, 299.3, 1.35, .66, .32, "#6c819c");
-  structure(ctx, 463.9, 301.4, 1.33, .65, .28, "#d29b68");
-  dot(ctx, 455.55, 299.08, .25, "#5a4759");
-  dot(ctx, 464.14, 301.28, .22, "#52797b");
+  structure(ctx, 454.2, 298.4, 2.05, 1.14, .32, "#6c819c");
+  structure(ctx, 461.7, 300.3, 2.1, 1.06, .28, "#d29b68");
+  dot(ctx, 454, 298.18, .39, "#5a4759");
+  dot(ctx, 462, 300.12, .35, "#52797b");
 }
 
 function scatter(x, y, width, height, count, tilt, step) {
@@ -367,10 +514,10 @@ const promenades = [
 ].map(({ count, points }) => ({ count, path: route(points) }));
 
 function person(ctx, x, y, time, color) {
-  dot(ctx, x + .14, y + .22, .24, "rgba(64, 58, 50, .23)");
+  dot(ctx, x + .2, y + .31, .34, "rgba(64, 58, 50, .23)");
   ctx.fillStyle = color;
-  ctx.fillRect(x - .21, y - .06, .42, .36 + .13 * Math.sin(time));
-  dot(ctx, x, y - .13, .15, "#9c735a");
+  ctx.fillRect(x - .3, y - .09, .6, .51 + .18 * Math.sin(time));
+  dot(ctx, x, y - .19, .21, "#9c735a");
 }
 
 function audienceMember(ctx, x, y, time, color) {
@@ -401,7 +548,8 @@ export function drawIslandLife(ctx, time) {
       const [x, y, facing] = poseAt(path, outgoing ? progress : circuit - progress);
       const lane = (outgoing ? 1 : -1) * (1.05 + index % 3 * .4);
       dot(ctx, x - Math.sin(facing) * lane, y + Math.cos(facing) * lane,
-        .18 + index % 3 * .024, palette[(index + row) % palette.length]);
+        .25 + index % 3 * .028, palette[(index + row) % palette.length]);
     }
   }
+  leaningBeachUmbrella(ctx);
 }

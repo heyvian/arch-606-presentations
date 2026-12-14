@@ -163,22 +163,38 @@ function ogopogo(ctx, time) {
 }
 
 function swimmers(ctx, time) {
-  for (const [x, y, phase, hair] of [[456.5, 310.8, 0, "#51423a"], [461.2, 312.4, 2, "#845c42"]]) {
-    const bob = Math.sin(time * 1.85 + phase);
-    const diving = (time + phase) % 11 > 9.2;
+  for (const [x, y, phase, facing, hair] of [
+    [453.8, 310.8, 0, 1, "#443732"], [465, 314.7, 2.6, -1, "#8a4b38"],
+  ]) {
+    const bob = Math.sin(time * 1.65 + phase);
+    const dive = Math.max(0, 1 - Math.abs((time + phase) % 12 - 10.6) / 1.25);
     ctx.save();
+    ctx.translate(x + .85 * Math.sin(time * .46 + phase), y + .52 * bob);
+    ctx.scale(3.2 * facing, 3.2);
     ctx.strokeStyle = "rgba(231, 250, 249, .78)";
-    ctx.lineWidth = .46;
+    ctx.lineWidth = .25;
     ctx.beginPath();
-    ctx.ellipse(x, y + .41, 1.42 + .35 * bob, .63, -.24, 0, Math.PI * 2);
+    ctx.ellipse(0, .36, 1.5 + .17 * bob, .58, -.13 * facing, 0, Math.PI * 2);
     ctx.stroke();
-    if (diving) {
-      oval(ctx, x - .3, y + .2, .18, .16, "#e6f6ef");
-      oval(ctx, x + .44, y - .22, .24, .2, "#e6f6ef");
-    } else {
-      oval(ctx, x, y - .16 + .14 * bob, .8, .27, "#e3ac82");
-      oval(ctx, x, y - .62 + .14 * bob, .47, .46, "#eec5a4");
-      oval(ctx, x - .05, y - .83 + .14 * bob, .43, .29, hair);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-2, -2.6, 4, 2.82);
+    ctx.clip();
+    ctx.translate(0, .14 * bob + 1.5 * dive);
+    oval(ctx, 0, .02, .83, .32, "#d99a76");
+    oval(ctx, .13, -.6, .47, .52, "#f0c5a1");
+    oval(ctx, .01, -.88, .44, .31, hair);
+    oval(ctx, -.32, -.73, .2, .25, hair);
+    oval(ctx, .56, -.53, .17, .14, "#f0c5a1");
+    if ((time + phase) % 8 < 1.7 && dive < .1) {
+      stripe(ctx, .67, .01, .95, -.44, "#e8ae87", .26);
+      stripe(ctx, .95, -.44, 1.2 + .17 * Math.sin(time * 7), -.91, "#e8ae87", .23);
+    }
+    ctx.restore();
+    if (dive > .64) {
+      oval(ctx, -.36, .2, .15, .13, "#e6f6ef");
+      oval(ctx, .42, -.15, .2, .17, "#e6f6ef");
+      oval(ctx, .8, -.31, .11, .1, "#e6f6ef");
     }
     ctx.restore();
   }

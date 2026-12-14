@@ -1,5 +1,5 @@
-import { createRiverTraffic, drawMapLife } from "./break-life.js?v=river-life";
-import { drawIslandLife, drawCityTraffic } from "./break-city.js?v=river-life";
+import { createRiverTraffic, drawMapLife } from "./break-life.js?v=beach-stations";
+import { drawIslandLife, drawCityTraffic } from "./break-city.js?v=beach-stations";
 
 // Coordinates follow the waterways in the supplied masterplan, from west to east.
 const MAIN_CHANNEL = [[19, 287], [43, 298], [84, 305], [125, 307], [165, 299],
