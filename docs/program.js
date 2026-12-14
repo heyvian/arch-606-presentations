@@ -1,7 +1,7 @@
 import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
-import { startRiver } from "./river.js?v=festival-break";
+import { startRiver } from "./river.js?v=river-life";
 import { startStudioLink } from "./studio-link.js?v=studio-viewport";
 
 export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
@@ -82,7 +82,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     map.className = "program-map";
     heading.textContent = "Break";
     frame.className = "program-map-frame";
-    art.src = "./assets/break-masterplan.webp?v=sharp-plan";
+    art.src = "./assets/break-masterplan.webp?v=river-life";
     art.alt = "Masterplan showing the river, canals, and proposed street and rail alignments";
     water.setAttribute("aria-hidden", "true");
     frame.append(art, water);

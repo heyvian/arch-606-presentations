@@ -1,4 +1,4 @@
-import { activityScale, pixelsPerMetre } from "./break-life.js?v=festival-break";
+import { pixelsPerMetre } from "./break-life.js?v=river-life";
 
 // The two rail centerlines and the Crowchild approaches are traced from the masterplan.
 const upperTrack = [[22, 575], [70, 561], [120, 539], [170, 511.4], [220, 480.8],
@@ -69,7 +69,7 @@ const bridgeSouth = route(southbound);
 const bridgeNorth = route(northbound);
 const southDepartures = [0, 15, 28, 41, 54, 67, 80, 93];
 const trainScale = 4.2;
-const roadVehicleScale = 6.4;
+const roadVehicleScale = 4.6;
 
 function trainDistance(train, time) {
   let elapsed = (time + train.offset) % train.period;
@@ -147,18 +147,16 @@ function roadVehicle(ctx, path, distance, time, color, police = false) {
   ctx.translate(x, y);
   ctx.rotate(direction);
   ctx.scale(4.8 * pixelsPerMetre * roadVehicleScale / 5.3, 1.9 * pixelsPerMetre * roadVehicleScale / 2.56);
-  ctx.fillStyle = "#3b4345";
-  for (const axle of [-1.65,1.65]) for (const side of [-1,1])
-    ctx.fillRect(axle-.48,side*1.28-.26,.96,.52);
-  fillPolygon(ctx,[[-2.65,-1.15],[1.95,-1.26],[2.65,-.78],[2.65,.78],[1.95,1.26],[-2.65,1.15]],"#293a42");
-  ctx.fillStyle = color;
-  ctx.fillRect(-2.45, -1.03, 4.78, 2.06);
-  fillPolygon(ctx,[[-1.67,-.88],[.88,-.88],[1.49,-.69],[1.49,.69],[.88,.88],[-1.67,.88]],"#9cbdc8");
-  ctx.fillStyle = color;
-  ctx.fillRect(-1.43,-.78,2.17,1.56);
-  for (const side of [-1,1]) {
-    dot(ctx,2.36,side*.69,.28,"#fff3b5");
-    dot(ctx,-2.43,side*.74,.20,"#f07664");
+  fillPolygon(ctx, [[-2.65, -.67], [-2.15, -1.28], [2.12, -1.28], [2.65, -.64],
+    [2.65, .72], [2.17, 1.28], [-2.28, 1.28], [-2.65, .71]], "#3b4345");
+  fillPolygon(ctx, [[-2.4, -.71], [-2, -1.1], [2, -1.1], [2.4, -.66],
+    [2.32, .52], [-2.38, .52]], color);
+  ctx.fillStyle = "#59767c";
+  ctx.fillRect(.6, -.9, .69, 1.42);
+  ctx.fillRect(-1.3, -.88, .39, 1.34);
+  for (const side of [-1, 1]) {
+    dot(ctx, 2.3, side * .64, .21, "#fbe4a5");
+    dot(ctx, -2.35, side * .66, .19, "#f07664");
   }
   if (police) {
     // Alternate the emergency lights on the roof while the cruiser follows the same lane.
@@ -172,12 +170,23 @@ function roadVehicle(ctx, path, distance, time, color, police = false) {
 }
 
 export function drawCityTraffic(ctx, time) {
-  stationRoofs(ctx);
+  // The eastern road deck sits above both rail tracks.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 980, 634);
+  ctx.moveTo(733.78, 178.675);
+  ctx.lineTo(741.316, 178.675);
+  ctx.lineTo(749.715, 455.325);
+  ctx.lineTo(742.712, 455.325);
+  ctx.closePath();
+  ctx.clip("evenodd");
   for (const train of services) {
     const middle = trainDistance(train, time);
     if (middle === null) continue;
-    for (const offset of [-9.2,0,9.2]) trainCar(ctx,train.path,middle+offset*trainScale,offset>0);
+    for (const offset of [-9.2, 0, 9.2]) trainCar(ctx, train.path, middle + offset * trainScale, offset > 0);
   }
+  ctx.restore();
+  stationRoofs(ctx);
 
   roadVehicle(ctx, bridgeNorth, ((time + 4) % 27) * 25, time, "#718485");
   roadVehicle(ctx, bridgeNorth, ((time + 14) % 27) * 21, time, "#957854");
@@ -216,7 +225,7 @@ function truck(ctx, x, y, angle, color) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.scale(6.6 * pixelsPerMetre * activityScale / 8.25, 2.6 * pixelsPerMetre * activityScale / 3.2);
+  ctx.scale(6.6 * pixelsPerMetre / 8.25, 2.6 * pixelsPerMetre / 3.2);
   structure(ctx, 0, 0, 7, 3.2, 0, color);
   ctx.fillStyle = "#e9efe7";
   ctx.fillRect(2.7, -1.35, 2.05, 2.7);
@@ -231,19 +240,11 @@ const palette = ["#476b70", "#b45e49", "#57475e", "#587249", "#925955", "#6e7357
 const foodTrucks = [[425, 268.6, .08, "#d67c55"], [435.5, 269, .09, "#6b9b8d"], [446, 270, .11, "#bd6374"]];
 const tents = [[430, 274.8, .1, "#d0a253"], [440, 276, .1, "#c47069"], [450, 276, .16, "#8e7aa0"],
   [477, 274.2, -.08, "#d09254"], [484, 274, -.07, "#c48564"], [491, 273.6, -.1, "#75a292"]];
-const umbrellas = [[453, 293.6, "#d87e66"], [460.5, 290.7, "#71999b"], [469, 295.7, "#d9a354"],
-  [478, 301.7, "#b985a7"], [565, 283.7, "#d87963"], [570, 281.7, "#d6a352"], [575, 279.7, "#79a093"]];
+const beachUmbrellas = [[453, 293.6, "#d87e66"], [460.5, 290.7, "#71999b"],
+  [469, 295.7, "#d9a354"], [478, 301.7, "#b985a7"]];
 
-function activityAt(ctx, x, y, draw) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(activityScale, activityScale);
-  draw();
-  ctx.restore();
-}
-
-function festivalStage(ctx,x,y,time) {
-  const at = (u,v,h)=>[x+.92*u-.64*v,y+.18*u+.32*v-h],
+function festivalStage(ctx, x, y, time) {
+  const at = (u, v, h) => [x + .67 * (.92 * u - .64 * v), y + .67 * (.18 * u + .32 * v - .52 * h)],
     plane = (ink,corners)=>fillPolygon(ctx,corners.map(point=>at(...point)),ink),
     block = (left,right,back,front,bottom,top,inks)=>{
       plane(inks[0],[[left,front,bottom],[right,front,bottom],[right,front,top],[left,front,top]]);
@@ -276,7 +277,33 @@ function festivalStage(ctx,x,y,time) {
   plane("#edab9e",[[-22,9.7,27],[22,9.7,27],[22,10.5,27],[-22,10.5,27]]);
 }
 
-function paintIsland(ctx,time) {
+function waterfrontCafe(ctx) {
+  structure(ctx, 567.8, 275.8, 9.6, 4.4, -.39, "#668984");
+  ctx.save();
+  ctx.translate(569.5, 280.8);
+  ctx.rotate(-.39);
+  ctx.fillStyle = "#ddc6a2";
+  ctx.beginPath();
+  ctx.roundRect(-6, -2, 12, 4, .55);
+  ctx.fill();
+  for (const [x, y, color] of [[-4.45, -.32, "#c97760"], [-1.65, .34, "#edc06f"],
+    [1.18, -.37, "#849d8b"], [4.05, .29, "#c97760"]]) {
+    dot(ctx, x - .68, y + .14, .18, "#705849");
+    dot(ctx, x + .67, y - .12, .18, "#705849");
+    dot(ctx, x + .12, y + .19, .59, "rgba(86, 68, 53, .25)");
+    dot(ctx, x, y, .55, color);
+    dot(ctx, x - .15, y - .14, .19, "#fbecd5");
+  }
+  ctx.fillStyle = "#82694d";
+  ctx.fillRect(-5.3, 1.22, 2.1, .48);
+  ctx.fillRect(3.3, 1.22, 2.1, .48);
+  for (const x of [-5.04, -4.43, -3.82, -3.51, 3.57, 4.08, 4.7, 5.14]) {
+    dot(ctx, x, 1.42, .28, "#769169");
+  }
+  ctx.restore();
+}
+
+function paintIsland(ctx, time) {
   // The sand follows the inside of the slow southern bend, below the island's winding path.
   fillPolygon(ctx, [[444.8, 295.1], [449.4, 289.6], [458.8, 283.6], [466.8, 283.3],
     [470.8, 287], [474.5, 294.4], [480.3, 298.7], [487.9, 300], [494.1, 305.7],
@@ -289,29 +316,27 @@ function paintIsland(ctx,time) {
   ctx.bezierCurveTo(457, 301.5, 478, 303.1, 490.3, 308.3);
   ctx.stroke();
 
-  festivalStage(ctx,526,278,time);
+  festivalStage(ctx, 529, 282, time);
   for (const [x, y, angle, color] of foodTrucks) truck(ctx, x, y, angle, color);
-  for (const [x, y, angle, color] of tents) activityAt(ctx, x, y, () => {
-    structure(ctx, 0, 0, 1.6, 1.4, angle, color);
-    dot(ctx, 0, 0, .22, "#fff1d6");
-  });
+  for (const [x, y, angle, color] of tents) {
+    structure(ctx, x, y, 1.6, 1.4, angle, color);
+    dot(ctx, x, y, .22, "#fff1d6");
+  }
 
-  activityAt(ctx, 570, 280.8, () => {
-    structure(ctx, 0, 0, 12, 4, -.39, "#b9966b");
-    structure(ctx, -3, -4.8, 9.6, 4.4, -.39, "#668984");
-    ctx.rotate(-.39);
-    ctx.fillStyle = "#e9d8a9";
-    for (let x = -5; x <= 5; x += 1.2) ctx.fillRect(x, -1.45, .22, 2.9);
-  });
-  for (const [x, y, color] of umbrellas) activityAt(ctx, x, y, () => {
-    dot(ctx, .15, .2, .58, "rgba(80, 65, 49, .21)");
-    dot(ctx, 0, 0, .54, color);
-    dot(ctx, -.12, -.12, .18, "#fbecd5");
-  });
+  waterfrontCafe(ctx);
+  for (const [x, y, color] of beachUmbrellas) {
+    dot(ctx, x + .15, y + .2, .58, "rgba(80, 65, 49, .21)");
+    dot(ctx, x, y, .54, color);
+    dot(ctx, x - .12, y - .12, .18, "#fbecd5");
+  }
   for (const [x, y, color] of [[449.8, 295.5, "#b78297"], [458, 295.7, "#d6a14e"],
     [464.6, 298.7, "#a56c63"], [473.3, 300.7, "#7b9390"], [485.4, 304.7, "#a58693"]]) {
-    structure(ctx, x, y, .76 * activityScale, .4 * activityScale, .22, color);
+    structure(ctx, x, y, .76, .4, .22, color);
   }
+  structure(ctx, 455.7, 299.3, 1.35, .66, .32, "#6c819c");
+  structure(ctx, 463.9, 301.4, 1.33, .65, .28, "#d29b68");
+  dot(ctx, 455.55, 299.08, .25, "#5a4759");
+  dot(ctx, 464.14, 301.28, .22, "#52797b");
 }
 
 function scatter(x, y, width, height, count, tilt, step) {
@@ -323,13 +348,12 @@ function scatter(x, y, width, height, count, tilt, step) {
 }
 
 const visitors = [
-  ...scatter(524, 290, 36, 9.2, 78, .16, .52),
   ...scatter(461, 292.7, 17, 5.6, 17, .16, .48),
   ...scatter(480, 302, 16, 4, 15, .27, .48),
   ...scatter(437, 275.1, 24, 5, 18, .15, .42),
   ...scatter(484, 279.4, 18, 4, 11, -.18, .42),
-  ...scatter(571, 282.4, 13, 3, 12, -.39, .29),
 ];
+const audience = scatter(528, 293.2, 33, 7, 78, -.12, .5);
 const promenades = [
   { count: 44, points: [[420, 261.5], [444, 262.5], [473, 267.1], [487, 267], [503, 265.5],
     [529, 262.5], [550, 261], [572, 264], [598, 266]] },
@@ -339,20 +363,30 @@ const promenades = [
   { count: 16, points: [[452, 288], [451, 294], [461, 296], [473, 301], [483, 304.5],
     [491, 303.5], [498, 297]] },
   { count: 20, points: [[576, 264.5], [555, 267], [544, 272], [542, 280], [549, 285],
-    [555, 286], [563, 283.5]] },
+    [555, 286], [560.6, 284.5]] },
 ].map(({ count, points }) => ({ count, path: route(points) }));
 
 function person(ctx, x, y, time, color) {
-  activityAt(ctx, x, y, () => {
-    dot(ctx, .14, .22, .24, "rgba(64, 58, 50, .23)");
-    ctx.fillStyle = color;
-    ctx.fillRect(-.21, -.06, .42, .36 + .13 * Math.sin(time));
-    dot(ctx, 0, -.13, .15, "#9c735a");
-  });
+  dot(ctx, x + .14, y + .22, .24, "rgba(64, 58, 50, .23)");
+  ctx.fillStyle = color;
+  ctx.fillRect(x - .21, y - .06, .42, .36 + .13 * Math.sin(time));
+  dot(ctx, x, y - .13, .15, "#9c735a");
+}
+
+function audienceMember(ctx, x, y, time, color) {
+  const bounce = Math.sin(time) * .16;
+  dot(ctx, x + .26, y + .14, .41, "rgba(64, 58, 50, .24)");
+  fillPolygon(ctx, [[x - .26, y], [x + .24, y - .08], [x + .08, y - .92 + bounce],
+    [x - .54, y - .76 + bounce]], color);
+  dot(ctx, x - .29, y - 1.09 + bounce, .27, "#ad7f64");
 }
 
 export function drawIslandLife(ctx, time) {
-  paintIsland(ctx,time);
+  paintIsland(ctx, time);
+  for (const { x, y, step, phase, color } of audience) {
+    audienceMember(ctx, x + Math.sin(time * 1.45 + phase) * step,
+      y + Math.sin(time * 1.19 + phase) * step, time * 4.4 + phase, color);
+  }
   for (const { x, y, step, phase, color } of visitors) {
     person(ctx, x + Math.sin(time * 1.45 + phase) * step,
       y + Math.sin(time * 1.19 + phase) * step, time * 4.4 + phase, color);
@@ -366,8 +400,8 @@ export function drawIslandLife(ctx, time) {
       const outgoing = progress <= path.length;
       const [x, y, facing] = poseAt(path, outgoing ? progress : circuit - progress);
       const lane = (outgoing ? 1 : -1) * (1.05 + index % 3 * .4);
-      person(ctx, x - Math.sin(facing) * lane, y + Math.cos(facing) * lane,
-        time * 4.4 + index, palette[(index + row) % palette.length]);
+      dot(ctx, x - Math.sin(facing) * lane, y + Math.cos(facing) * lane,
+        .18 + index % 3 * .024, palette[(index + row) % palette.length]);
     }
   }
 }

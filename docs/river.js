@@ -1,17 +1,25 @@
-import { createRiverTraffic, drawMapLife } from "./break-life.js?v=festival-break";
-import { drawIslandLife, drawCityTraffic } from "./break-city.js?v=festival-break";
+import { createRiverTraffic, drawMapLife } from "./break-life.js?v=river-life";
+import { drawIslandLife, drawCityTraffic } from "./break-city.js?v=river-life";
 
 // Coordinates follow the waterways in the supplied masterplan, from west to east.
-const MAIN_CHANNEL = [[19, 286], [84, 305], [151, 297], [212, 275], [270, 245], [310, 234],
-  [369, 228], [426, 231], [489, 233], [550, 238], [610, 239], [671, 235], [725, 234],
-  [784, 222], [824, 211], [854, 197], [886, 165], [923, 140], [960, 121]];
-const SOUTH_CHANNEL = [[139, 322], [183, 336], [248, 358], [312, 374], [392, 379],
-  [478, 384], [552, 386], [621, 391], [652, 381], [697, 362], [729, 350], [765, 323],
-  [808, 290], [829, 263], [851, 230]];
-const INNER_CHANNEL = [[391, 241], [410, 263], [434, 292], [471, 313],
-  [503, 322], [544, 307], [582, 297], [612, 272], [631, 249]];
-const BACKWATER = [[579, 299], [622, 300], [662, 306], [687, 317], [703, 334],
-  [726, 344], [750, 361], [771, 375], [800, 376], [824, 374], [858, 380]];
+const MAIN_CHANNEL = [[19, 287], [43, 298], [84, 305], [125, 307], [165, 299],
+  [205, 282], [228, 271], [250, 255], [280, 239], [310, 231], [359, 228],
+  [400, 228], [449, 231], [500, 234], [555, 234], [610, 237], [675, 235],
+  [732, 234], [770, 228], [800, 217], [829, 207], [851, 195], [878, 168],
+  [905, 151], [932, 134], [960, 121]];
+const SOUTH_CHANNEL = [[144, 324], [165, 333], [182, 338], [205, 346], [226, 352],
+  [251, 360], [280, 367], [311, 372], [336, 376], [371, 379], [400, 381],
+  [435, 383], [470, 385], [505, 386], [541, 388], [575, 390], [605, 392],
+  [626, 391], [650, 385], [670, 373], [699, 359], [719, 351], [737, 341],
+  [756, 328], [780, 309], [801, 293], [815, 280], [827, 262], [839, 245], [851, 230]];
+const INNER_CHANNEL = [[390, 238], [401, 248], [410, 261], [425, 288],
+  [436, 303], [447, 311], [469, 319], [484, 319], [503, 318], [518, 315],
+  [538, 307], [555, 301], [574, 295], [586, 289], [596, 281], [606, 273],
+  [618, 265], [630, 259], [641, 249]];
+const BACKWATER = [[579, 296], [590, 297], [603, 299], [624, 301], [644, 303],
+  [660, 307], [679, 314], [688, 322], [696, 330], [707, 339], [720, 344],
+  [735, 347], [745, 352], [755, 364], [765, 374], [780, 378], [805, 376],
+  [827, 376], [850, 374], [860, 378]];
 const mapWidth = 980;
 const mapHeight = 634;
 
@@ -42,12 +50,19 @@ function channelPoint(channel, position) {
   return [x + dx * local, y + dy * local];
 }
 
-function pointOnChannel(channel, position, lane) {
+function lanePoint(channel, position, lane) {
   const [x, y] = channelPoint(channel, position);
-  const [beforeX, beforeY] = channelPoint(channel, position - 8);
-  const [afterX, afterY] = channelPoint(channel, position + 8);
+  const [beforeX, beforeY] = channelPoint(channel, position - 6);
+  const [afterX, afterY] = channelPoint(channel, position + 6);
   const heading = Math.atan2(afterY - beforeY, afterX - beforeX);
-  return [x - Math.sin(heading) * lane, y + Math.cos(heading) * lane, heading];
+  return [x - Math.sin(heading) * lane, y + Math.cos(heading) * lane];
+}
+
+function pointOnChannel(channel, position, lane) {
+  const [x, y] = lanePoint(channel, position, lane);
+  const [beforeX, beforeY] = lanePoint(channel, position - 4, lane);
+  const [afterX, afterY] = lanePoint(channel, position + 4, lane);
+  return [x, y, Math.atan2(afterY - beforeY, afterX - beforeX)];
 }
 
 function drawCurrent(ctx, channel, elapsed) {
@@ -73,14 +88,19 @@ export function startRiver(canvas) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const ctx = canvas.getContext("2d");
   const mask = new Image();
+  const bridgeMask = new Image();
   mask.src = "./assets/river-mask.png?v=sharp-plan";
+  bridgeMask.src = "./assets/river-bridge-mask.png";
   let frame = 0;
   let stopped = false;
   let start;
+  let displayScale = 1;
   let drawTraffic = createRiverTraffic(currents, pointOnChannel);
+  const masksLoaded = () => mask.complete && mask.naturalWidth && bridgeMask.complete && bridgeMask.naturalWidth;
 
   function resize() {
     const { width, height } = canvas.getBoundingClientRect();
+    displayScale = Math.max(.1, Math.min(width / mapWidth, height / mapHeight));
     // Match the display density up to the resolution of the masterplan export.
     const pixelWidth = Math.max(1, Math.min(5 * mapWidth, Math.round(width * window.devicePixelRatio)));
     const pixelHeight = Math.max(1, Math.min(5 * mapHeight, Math.round(height * window.devicePixelRatio)));
@@ -88,7 +108,13 @@ export function startRiver(canvas) {
     canvas.width = pixelWidth;
     canvas.height = pixelHeight;
     ctx.setTransform(pixelWidth / mapWidth, 0, 0, pixelHeight / mapHeight, 0, 0);
-    if (reducedMotion.matches && mask.complete && mask.naturalWidth) draw(0, false);
+    if (reducedMotion.matches && masksLoaded()) draw(0, false);
+  }
+
+  function clipWater() {
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(mask, 0, 0, mapWidth, mapHeight);
+    ctx.globalCompositeOperation = "source-over";
   }
 
   function draw(elapsed, move) {
@@ -97,13 +123,13 @@ export function startRiver(canvas) {
     ctx.lineWidth = 1.3;
     ctx.lineCap = "round";
     if (move) for (const channel of currents) drawCurrent(ctx, channel, elapsed);
-    ctx.globalCompositeOperation = "destination-in";
-    ctx.drawImage(mask, 0, 0, mapWidth, mapHeight);
+    const flight = drawTraffic(ctx, elapsed, move, clipWater);
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.drawImage(bridgeMask, 0, 0, mapWidth, mapHeight);
     ctx.globalCompositeOperation = "source-over";
-    drawTraffic(ctx, elapsed, move);
     drawCityTraffic(ctx, elapsed);
     drawIslandLife(ctx, elapsed);
-    drawMapLife(ctx, elapsed);
+    drawMapLife(ctx, elapsed, displayScale, flight);
   }
 
   function animate(time) {
@@ -115,7 +141,7 @@ export function startRiver(canvas) {
 
   function updateMotion() {
     cancelAnimationFrame(frame);
-    if (stopped || !mask.complete || !mask.naturalWidth) return;
+    if (stopped || !masksLoaded()) return;
     if (reducedMotion.matches) {
       start = undefined;
       drawTraffic = createRiverTraffic(currents, pointOnChannel);
@@ -126,6 +152,7 @@ export function startRiver(canvas) {
   }
 
   mask.addEventListener("load", updateMotion);
+  bridgeMask.addEventListener("load", updateMotion);
   reducedMotion.addEventListener("change", updateMotion);
   const observer = new ResizeObserver(resize);
   observer.observe(canvas, { box: "device-pixel-content-box" });
@@ -136,6 +163,7 @@ export function startRiver(canvas) {
     cancelAnimationFrame(frame);
     reducedMotion.removeEventListener("change", updateMotion);
     mask.removeEventListener("load", updateMotion);
+    bridgeMask.removeEventListener("load", updateMotion);
     observer.disconnect();
   };
 }
