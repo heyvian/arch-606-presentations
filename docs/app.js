@@ -1,7 +1,7 @@
-import { showPdf } from "./pdf-slides.js";
+import { showPdf } from "./pdf-slides.js?v=continuous-run";
 import { importSlidePdf } from "./slide-import.js";
 import { API_ORIGIN, STUDIO_SLOT } from "./config.js?v=parcels";
-import { createProgram } from "./program.js?v=run-order";
+import { createProgram } from "./program.js?v=continuous-run";
 import { acceptedFiles, cleanName, fileFormat, isMediaLink, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js?v=run-order";
 
 const $ = (id) => document.getElementById(id);

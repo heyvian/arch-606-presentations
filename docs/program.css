@@ -150,6 +150,11 @@ body[data-view="program"] { overflow: hidden; background: #171a19; }
 .program-tools:empty { display: none; }
 .program-hint { justify-self: center; max-width: 50rem; text-align: center; font-size: .82rem; padding: 2px 12px 7px; color: #d9e2dc; }
 
+.program:fullscreen, .program:fullscreen .program-screen { grid-template-rows: minmax(0, 1fr); }
+.program:fullscreen .program-controls,
+.program:fullscreen .program-tools,
+.program:fullscreen .program-hint { display: none; }
+
 .pdf-sheet { position: relative; background: white; }
 .pdf-sheet > canvas { display: block; }
 .pdf-sheet > .pdf-link { position: absolute; background: transparent; border: 0; padding: 0; cursor: pointer; }

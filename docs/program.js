@@ -1,5 +1,5 @@
 import { STUDIO_SLOT } from "./config.js?v=parcels";
-import { showPdf } from "./pdf-slides.js";
+import { showPdf } from "./pdf-slides.js?v=continuous-run";
 import { startRiver } from "./river.js?v=beach-stations";
 import { startStudioLink } from "./studio-link.js?v=studio-viewport";
 
@@ -119,12 +119,17 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
     return following ? "Next parcel" : "Finish presentation";
   }
 
-  async function showDeck(parcel) {
+  function syncMediaControls() {
+    const media = stage.querySelector("audio, video");
+    if (media) media.controls = document.fullscreenElement !== root;
+  }
+
+  async function showDeck(parcel, { lastPage = false } = {}) {
     resetStage();
     const opening = revision;
     scene = "deck";
-    label(`Parcel ${parcel}`, nextStopLabel());
     if (parcel === STUDIO_SLOT.parcel) {
+      label(`Parcel ${parcel}`, nextStopLabel());
       message(STUDIO_SLOT.label);
       hint.hidden = false;
       if (mode === "host") {
@@ -134,6 +139,7 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
       }
       return;
     }
+    label(`Parcel ${parcel}`, nextStopLabel(), { forward: false });
     message("Opening presentation…");
     try {
       const record = await getPresentation(parcel);
@@ -144,13 +150,6 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
         return;
       }
       const source = sourceFor(record);
-      const showSource = () => fillViewer(stage, tools, hint, source, {
-        showFullscreen: false,
-        autoplay: true,
-        onEnded: () => {
-          if (active && revision === opening) showStop(stopIndex + 1);
-        },
-      });
       if (source.viewer === "pdf") {
         if (source.open) {
           const original = document.createElement("a");
@@ -178,13 +177,22 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
             original.rel = "noopener noreferrer";
             tools.append(original);
           }
-        });
+        }, { lastPage });
       } else {
-        showSource();
+        fillViewer(stage, tools, hint, source, {
+          showFullscreen: false,
+          autoplay: true,
+          onEnded: () => {
+            if (active && revision === opening) showStop(stopIndex + 1);
+          },
+        });
+        syncMediaControls();
+        label(`Parcel ${parcel}`, nextStopLabel());
       }
     } catch (error) {
       if (revision !== opening) return;
       message(errorMessage(error));
+      label(`Parcel ${parcel}`, nextStopLabel());
     }
   }
 
@@ -272,7 +280,18 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
     if (back.disabled) return;
     if (studio?.key("left")) return;
     if (scene === "deck" && pdf?.turn(-1)) return;
-    showStop(scene === "deck" ? stopIndex : Math.max(0, stopIndex - 1));
+    if (scene === "deck") {
+      showStop(stopIndex);
+      return;
+    }
+    const previous = stopIndex - 1;
+    const parcel = stops[previous];
+    if (entries.has(parcel) && (parcel !== STUDIO_SLOT.parcel || mode === "class")) {
+      stopIndex = previous;
+      showDeck(parcel, { lastPage: true });
+    } else {
+      showStop(previous);
+    }
   }
 
   async function start(requestedMode, firstStop, trigger = document.activeElement) {
@@ -315,15 +334,16 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
   maximize.hidden = !document.fullscreenEnabled;
   maximize.addEventListener("click", async () => {
     try {
-      if (document.fullscreenElement === root) await document.exitFullscreen();
-      else await root.requestFullscreen();
+      await root.requestFullscreen();
     } catch {
       hint.textContent = "Full screen is unavailable in this window.";
       hint.hidden = false;
     }
   });
   document.addEventListener("fullscreenchange", () => {
-    maximize.textContent = document.fullscreenElement === root ? "Exit full screen" : "Full screen";
+    if (!active) return;
+    syncMediaControls();
+    if (document.fullscreenElement === root) stage.focus({ preventScroll: true });
   });
   document.getElementById("program-exit").addEventListener("click", () => stop());
   back.addEventListener("click", rewind);
@@ -335,8 +355,17 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
       else stop();
       return;
     }
-    if (event.target.matches?.("input, select, textarea, audio, video, [contenteditable]")) return;
-    if (event.key === " " && event.target.closest?.("button, a")) return;
+    if (event.target.matches?.("input, select, textarea, [contenteditable]")) return;
+    if (event.key === " ") {
+      if (event.target.closest?.("button, a, audio, video")) return;
+      const media = document.fullscreenElement === root && stage.querySelector("audio, video");
+      if (media) {
+        event.preventDefault();
+        if (media.paused) media.play().catch(() => {});
+        else media.pause();
+        return;
+      }
+    }
     if (["ArrowRight", "PageDown", " "].includes(event.key)) {
       event.preventDefault();
       if (event.key === " " && studio?.key("space")) return;

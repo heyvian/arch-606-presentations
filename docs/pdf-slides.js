@@ -37,7 +37,7 @@ function addLinks(sheet, annotations, viewport, jump) {
   }
 }
 
-export function showPdf(stage, url, onPage, onError) {
+export function showPdf(stage, url, onPage, onError, { lastPage = false } = {}) {
   let documentTask;
   let pdf;
   let rendering;
@@ -64,7 +64,6 @@ export function showPdf(stage, url, onPage, onError) {
     const turn = ++generation;
     rendering?.cancel();
     const number = pageNumber;
-    onPage(number, pdf.numPages);
     try {
       const page = await pdf.getPage(number);
       if (turn !== generation || closed) return;
@@ -86,6 +85,7 @@ export function showPdf(stage, url, onPage, onError) {
       await rendering.promise;
       if (turn !== generation || closed) return;
       stage.replaceChildren(sheet);
+      onPage(number, pdf.numPages);
       const annotations = await page.getAnnotations({ intent: "display" }).catch(() => []);
       if (turn === generation && !closed) addLinks(sheet, annotations, viewport, jump);
     } catch (error) {
@@ -107,6 +107,7 @@ export function showPdf(stage, url, onPage, onError) {
         wasmUrl: new URL("wasm/", library).href,
       });
       pdf = await documentTask.promise;
+      if (lastPage) pageNumber = pdf.numPages;
       if (!closed) render();
     } catch {
       if (!closed) onError();
