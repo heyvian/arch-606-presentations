@@ -1,8 +1,8 @@
 import { showPdf } from "./pdf-slides.js";
 import { importSlidePdf } from "./slide-import.js";
 import { API_ORIGIN, STUDIO_SLOT } from "./config.js?v=parcels";
-import { createProgram } from "./program.js?v=beach-stations";
-import { acceptedFiles, cleanName, fileFormat, isMediaLink, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js?v=fifth-city";
+import { createProgram } from "./program.js?v=run-order";
+import { acceptedFiles, cleanName, fileFormat, isMediaLink, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js?v=run-order";
 
 const $ = (id) => document.getElementById(id);
 const form = $("submission-form");
@@ -33,6 +33,7 @@ let selectionRequest = 0;
 let queueUnlocked = false;
 let queueLoaded = false;
 let managementOpen = false;
+let editingOrder = false;
 
 function read(store, key) {
   try {
@@ -50,6 +51,23 @@ function write(store, key, value) {
     // The page remains usable when browser storage is disabled.
   }
 }
+
+function readRunOrder() {
+  let saved;
+  try {
+    saved = JSON.parse(read("localStorage", "run-order"));
+  } catch {
+    // Use the default run when saved settings are invalid.
+  }
+  const order = Array.isArray(saved?.order) ? saved.order : [];
+  const skipped = Array.isArray(saved?.skipped) ? saved.skipped : [];
+  return {
+    order: [...new Set([...order, ...PARCEL_ORDER])].filter((stop) => PARCEL_ORDER.includes(stop)),
+    skipped: new Set(skipped.filter((stop) => typeof stop === "number" && PARCEL_ORDER.includes(stop))),
+  };
+}
+
+const runOrder = readRunOrder();
 
 const startURL = new URL(location.href);
 const invite = new URLSearchParams(startURL.hash.slice(1));
@@ -580,6 +598,13 @@ function queueRow(parcel, presentation) {
   const name = document.createElement("strong");
   name.textContent = presentation?.name || "Awaiting upload";
   label.append(name);
+  if (runOrder.skipped.has(parcel)) {
+    row.classList.add("skipped-parcel");
+    const status = document.createElement("small");
+    status.className = "skipped-label";
+    status.textContent = "Skipped in this run";
+    label.append(status);
+  }
   if (parcel) {
     const number = document.createElement("span");
     number.className = "parcel-number";
@@ -601,29 +626,83 @@ function queueRow(parcel, presentation) {
   return row;
 }
 
+function saveRunOrder() {
+  write("localStorage", "run-order", JSON.stringify({ order: runOrder.order, skipped: [...runOrder.skipped] }));
+  renderQueue();
+}
+
+function orderControls(stop, index) {
+  const controls = document.createElement("div");
+  controls.className = "run-order-controls";
+  const label = stop === "break" ? "Break" : `Parcel ${stop}`;
+  controls.setAttribute("role", "group");
+  controls.setAttribute("aria-label", `Running order for ${label}`);
+  for (const [offset, action, arrow] of [[-1, "up", "↑"], [1, "down", "↓"]]) {
+    const target = index + offset;
+    const move = makeButton(arrow, () => {
+      [runOrder.order[index], runOrder.order[target]] = [runOrder.order[target], runOrder.order[index]];
+      saveRunOrder();
+    });
+    move.disabled = target < 0 || target >= runOrder.order.length;
+    move.dataset.runEdit = `${stop}:${action}`;
+    move.setAttribute("aria-label", `Move ${label} ${action}`);
+    controls.append(move);
+  }
+  if (stop !== "break") {
+    const skipped = runOrder.skipped.has(stop);
+    const toggle = makeButton(skipped ? "Include" : "Skip", () => {
+      if (skipped) runOrder.skipped.delete(stop);
+      else runOrder.skipped.add(stop);
+      saveRunOrder();
+    });
+    toggle.dataset.runEdit = `${stop}:include`;
+    toggle.setAttribute("aria-label", `${skipped ? "Include" : "Skip"} ${label}`);
+    controls.append(toggle);
+  }
+  return controls;
+}
+
 function renderQueue() {
   const list = $("presenter-list");
   const legacy = $("legacy-list");
   const focused = document.activeElement?.dataset.presenterId;
+  const focusedEdit = document.activeElement?.dataset.runEdit;
   const byParcel = new Map(presenters.filter((item) => item.parcel).map((item) => [item.parcel, item]));
   const earlier = presenters.filter((item) => !item.parcel);
-  $("queue-status").textContent = `${byParcel.size} uploaded · Parcel 4 has a live presentation`;
+  const skipped = runOrder.skipped.size;
+  $("queue-status").textContent = `${byParcel.size} uploaded${skipped ? ` · ${skipped} skipped` : ""} · Parcel 4 has a live presentation`;
 
-  const rows = PARCEL_ORDER.map((parcel) => {
-    if (parcel !== "break") {
-      return queueRow(parcel, byParcel.get(parcel) || (parcel === STUDIO_SLOT.parcel ? STUDIO_SLOT : null));
+  const rows = runOrder.order.map((parcel, index) => {
+    const row = parcel === "break" ? document.createElement("li")
+      : queueRow(parcel, byParcel.get(parcel) || (parcel === STUDIO_SLOT.parcel ? STUDIO_SLOT : null));
+    if (parcel === "break") {
+      row.className = "break-row";
+      const button = makeButton("Break", () => program.start("host", "break", button));
+      row.append(button);
     }
-    const row = document.createElement("li");
-    row.className = "break-row";
-    const button = makeButton("Break", () => program.start("host", "break", button));
-    row.append(button);
+    if (editingOrder) row.append(orderControls(parcel, index));
     return row;
   });
   list.replaceChildren(...rows);
   legacy.replaceChildren(...earlier.map((presentation) => queueRow(null, presentation)));
   $("legacy-submissions").hidden = !earlier.length;
   if (focused) document.querySelector(`[data-presenter-id="${CSS.escape(focused)}"]`)?.focus();
+  if (focusedEdit) {
+    const control = list.querySelector(`[data-run-edit="${CSS.escape(focusedEdit)}"]`);
+    if (control?.disabled) control.parentElement.querySelector("button:not(:disabled)")?.focus();
+    else control?.focus();
+  }
+  const startHere = hostActions.querySelector("[data-start-parcel]");
+  if (startHere) startHere.disabled = runOrder.skipped.has(Number(startHere.dataset.startParcel));
 }
+
+$("edit-order").addEventListener("click", (event) => {
+  editingOrder = !editingOrder;
+  event.currentTarget.textContent = editingOrder ? "Done" : "Edit order";
+  event.currentTarget.setAttribute("aria-expanded", String(editingOrder));
+  $("order-instructions").hidden = !editingOrder;
+  renderQueue();
+});
 
 function resetHostViewer(text = "Select a parcel to begin") {
   selectedPresenter = null;
@@ -649,6 +728,13 @@ function sourceFor(record) {
   };
 }
 
+function presentFrom(parcel) {
+  const button = makeButton(`Present from parcel ${parcel}`, () => program.start("host", parcel, button), { primary: true });
+  button.dataset.startParcel = parcel;
+  button.disabled = runOrder.skipped.has(parcel);
+  return button;
+}
+
 async function openPresenter(id, { focusDisplay = true } = {}) {
   const request = ++selectionRequest;
   selectedPresenter = id;
@@ -669,8 +755,7 @@ async function openPresenter(id, { focusDisplay = true } = {}) {
     } else {
       stagePlaceholder(hostStage, "Awaiting upload");
     }
-    const startHere = makeButton(`Present from parcel ${parcel}`, () => program.start("host", parcel, startHere), { primary: true });
-    hostActions.append(startHere);
+    hostActions.append(presentFrom(parcel));
     return;
   }
   try {
@@ -684,8 +769,7 @@ async function openPresenter(id, { focusDisplay = true } = {}) {
     $("host-details").hidden = false;
     fillViewer(hostStage, hostActions, $("host-hint"), sourceFor(record));
     if (record.parcel) {
-      const startHere = makeButton(`Present from parcel ${record.parcel}`, () => program.start("host", record.parcel, startHere), { primary: true });
-      hostActions.prepend(startHere);
+      hostActions.prepend(presentFrom(record.parcel));
     }
     if (queueUnlocked) {
       const deleteButton = makeButton("Delete presentation", () => deletePresenter(record));
@@ -806,6 +890,7 @@ $("lock-queue").addEventListener("click", () => {
   $("manage-uploads").focus();
 });
 const program = createProgram({
+  getOrder: () => runOrder.order.filter((stop) => !runOrder.skipped.has(stop)),
   async getProgram() {
     const data = await send("/api/program");
     return data.presentations;
@@ -832,8 +917,8 @@ const program = createProgram({
   },
 });
 
-$("start-program").addEventListener("click", (event) => program.start("host", PARCEL_ORDER[0], event.currentTarget));
-$("preview-program").addEventListener("click", (event) => program.start("class", PARCEL_ORDER[0], event.currentTarget));
+$("start-program").addEventListener("click", (event) => program.start("host", undefined, event.currentTarget));
+$("preview-program").addEventListener("click", (event) => program.start("class", undefined, event.currentTarget));
 
 const deadline = Date.parse($("upload-deadline").dateTime);
 const deadlineCountdown = $("deadline-countdown");

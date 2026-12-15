@@ -4,7 +4,7 @@ Students open the class link, choose a parcel from 1 to 14, enter their name, an
 
 On the crit laptop, open the public **Present** link. **Start presentation** starts at parcel 9. The queue also supports starting at any parcel or at the break. Use **Refresh** to fetch new uploads. **Manage uploads** unlocks deletion.
 
-The running order is 9, 8, 7, 6, 5, 4, 3, 2, break, 1, 14, 13, 12, 11, 10. Each parcel starts with a masterplan-style title card. The Next button or Right Arrow advances through PDF pages and the shared run. Videos and audio advance when playback finishes. Use **Next parcel** after finishing a third-party or desktop presentation. The break lasts until you continue.
+The default running order is 9, 8, 7, 6, 5, 4, Break, 3, 2, 1, 14, 13, 12, 11, 10. Choose **Edit order** in the running order to move parcels and Break with the arrows. Choose **Skip** for an absent parcel and **Include** to restore it. The browser saves these settings. Each included parcel starts with a masterplan-style title card. The Next button or Right Arrow advances through PDF pages and the run. Videos and audio advance when playback finishes. Use the forward button after finishing a third-party or desktop presentation. The break lasts until you continue.
 
 The break slide fits the West Village crop to the screen width. The axonometric stage, its crowd, the boats in side elevation and the passing traffic use an exaggerated illustration scale. A pterodactyl crosses the map with its shadow sweeping across the site ahead of it.
 

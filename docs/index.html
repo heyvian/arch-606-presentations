@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=fifth-city">
+  <link rel="stylesheet" href="./style.css?v=run-order">
   <link rel="stylesheet" href="./program.css?v=festival-break">
-  <script type="module" src="./app.js?v=beach-stations"></script>
+  <script type="module" src="./app.js?v=run-order"></script>
 </head>
 <body data-view="submit">
   <header class="site-header">
@@ -146,8 +146,15 @@
       </section>
       <div id="queue-workspace" class="workspace-grid queue-grid">
         <section class="panel queue-panel" aria-labelledby="queue-title">
-          <div class="panel-heading queue-panel-heading"><h2 id="queue-title">Running order</h2><button class="button compact" id="refresh-queue" type="button">Refresh</button></div>
+          <div class="panel-heading queue-panel-heading">
+            <h2 id="queue-title">Running order</h2>
+            <div class="queue-order-actions">
+              <button class="button compact" id="edit-order" type="button" aria-controls="presenter-list" aria-expanded="false">Edit order</button>
+              <button class="button compact" id="refresh-queue" type="button">Refresh</button>
+            </div>
+          </div>
           <p id="queue-status" class="field-hint" aria-live="polite"></p>
+          <p id="order-instructions" class="field-hint" hidden>Use the arrows to move any stop. Playback jumps over skipped parcels.</p>
           <ol id="presenter-list" class="presenter-list" aria-label="Parcel order"></ol>
           <div id="legacy-submissions" hidden>
             <h3>Earlier submissions</h3>

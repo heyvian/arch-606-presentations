@@ -1,5 +1,5 @@
 export const MAX_FILE_SIZE = 50 * 1024 * 1024;
-export const PARCEL_ORDER = Object.freeze([9, 8, 7, 6, 5, 4, 3, 2, "break", 1, 14, 13, 12, 11, 10]);
+export const PARCEL_ORDER = Object.freeze([9, 8, 7, 6, 5, 4, "break", 3, 2, 1, 14, 13, 12, 11, 10]);
 
 export function parcelNumber(value) {
   return /^(?:[1-9]|1[0-4])$/.test(String(value)) ? Number(value) : null;

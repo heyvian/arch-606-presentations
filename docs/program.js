@@ -1,10 +1,9 @@
-import { PARCEL_ORDER } from "./formats.js?v=parcels";
 import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js";
 import { startRiver } from "./river.js?v=beach-stations";
 import { startStudioLink } from "./studio-link.js?v=studio-viewport";
 
-export function createProgram({ getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
+export function createProgram({ getOrder, getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
   const root = document.getElementById("program");
   const stage = document.getElementById("program-stage");
   const tools = document.getElementById("program-tools");
@@ -16,6 +15,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
   let active = false;
   let mode;
   let stopIndex = 0;
+  let stops = [];
   let scene;
   let entries = new Map();
   let revision = 0;
@@ -94,7 +94,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
   function showStop(index) {
     resetStage();
     stopIndex = index;
-    const parcel = PARCEL_ORDER[index];
+    const parcel = stops[index];
     if (!parcel) {
       scene = "complete";
       message("Presentation complete");
@@ -102,21 +102,28 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     } else if (parcel === "break") {
       scene = "break";
       showBreak();
-      label("Break", "Continue to parcel 1");
+      const following = stops[index + 1];
+      label("Break", following ? `Continue to parcel ${following}` : "Finish presentation", { previous: index > 0 });
     } else {
       scene = "title";
       const entry = entries.get(parcel);
       showTitle(parcel, entry?.name);
       const action = parcel === STUDIO_SLOT.parcel && mode === "host" ? "Play Studio here" : "Open presentation";
-      label(`Parcel ${parcel}`, entry ? action : "Next parcel", { previous: index > 0 });
+      label(`Parcel ${parcel}`, entry ? action : nextStopLabel(), { previous: index > 0 });
     }
+  }
+
+  function nextStopLabel() {
+    const following = stops[stopIndex + 1];
+    if (following === "break") return "Go to break";
+    return following ? "Next parcel" : "Finish presentation";
   }
 
   async function showDeck(parcel) {
     resetStage();
     const opening = revision;
     scene = "deck";
-    label(`Parcel ${parcel}`, "Next parcel");
+    label(`Parcel ${parcel}`, nextStopLabel());
     if (parcel === STUDIO_SLOT.parcel) {
       message(STUDIO_SLOT.label);
       hint.hidden = false;
@@ -155,12 +162,12 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
           tools.append(original);
         }
         pdf = showPdf(stage, source.src, (page, total) => {
-          label(`Parcel ${parcel} · Slide ${page} of ${total}`, page === total ? "Next parcel" : "Next slide");
+          label(`Parcel ${parcel} · Slide ${page} of ${total}`, page === total ? nextStopLabel() : "Next slide");
         }, () => {
           pdf?.close();
           pdf = null;
           tools.replaceChildren();
-          label(`Parcel ${parcel}`, "Next parcel");
+          label(`Parcel ${parcel}`, nextStopLabel());
           message("This slide file could not be opened here.");
           if (source.open) {
             const original = document.createElement("a");
@@ -185,7 +192,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     studio?.close();
     tools.replaceChildren();
     message("Connecting to Poly Nation Studio…", true);
-    label("Parcel 4", "Next parcel", { forward: false });
+    label("Parcel 4", nextStopLabel(), { forward: false });
     hint.hidden = true;
     const image = handoff ? null : new Image();
     if (image) {
@@ -201,8 +208,12 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
         if (revision !== opening) return;
         if (handoff) {
           message(STUDIO_SLOT.label);
-          label("Parcel 4", "Next parcel");
-          hint.textContent = "Studio is presenting in its own window. Finish there to continue to Parcel 3.";
+          label("Parcel 4", nextStopLabel());
+          const following = stops[stopIndex + 1];
+          const destination = following === "break" ? "the break" : following ? `Parcel ${following}` : null;
+          hint.textContent = destination
+            ? `Studio is presenting in its own window. Finish there to continue to ${destination}.`
+            : "Studio is presenting in its own window. Finish there to complete the run.";
           hint.hidden = false;
         } else {
           message("Waiting for the first Studio frame…", true);
@@ -220,7 +231,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
       onError(error) {
         if (revision !== opening) return;
         message("Studio could not open the presentation");
-        label("Parcel 4", "Next parcel");
+        label("Parcel 4", nextStopLabel());
         if (!handoff && error.status === 404)
           hint.textContent = "Poly Nation Studio 1.0.74 or later can present here. This version can open its own window.";
         else if (error.message.startsWith("open the saved project"))
@@ -252,7 +263,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     if (next.disabled) return;
     if (studio?.key("right")) return;
     if (scene === "deck" && pdf?.turn(1)) return;
-    const parcel = PARCEL_ORDER[stopIndex];
+    const parcel = stops[stopIndex];
     if (scene === "title" && entries.has(parcel)) showDeck(parcel);
     else showStop(stopIndex + 1);
   }
@@ -264,9 +275,10 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
     showStop(scene === "deck" ? stopIndex : Math.max(0, stopIndex - 1));
   }
 
-  async function start(requestedMode, firstStop = PARCEL_ORDER[0], trigger = document.activeElement) {
+  async function start(requestedMode, firstStop, trigger = document.activeElement) {
     if (active) return;
     resetStage();
+    stops = getOrder();
     active = true;
     mode = requestedMode;
     returnFocus = trigger;
@@ -282,7 +294,7 @@ export function createProgram({ getProgram, getPresentation, sourceFor, fillView
       if (revision !== opening) return;
       entries = new Map(list.map((entry) => [entry.parcel, entry]));
       entries.set(STUDIO_SLOT.parcel, STUDIO_SLOT);
-      showStop(Math.max(0, PARCEL_ORDER.indexOf(firstStop)));
+      showStop(Math.max(0, stops.indexOf(firstStop)));
     } catch (error) {
       if (revision !== opening) return;
       message(errorMessage(error));

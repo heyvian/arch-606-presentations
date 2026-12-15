@@ -241,5 +241,13 @@ body[data-view="queue"] .stage { background-color: #242827; background-image: no
 .presenter-list button[aria-pressed="true"] { background: #e5efec; border-color: #9eb7af; }
 .presenter-list .break-row { margin-block: 5px; }
 .presenter-list .break-row button { border-style: dashed; background: var(--white); }
+.queue-order-actions, .run-order-controls { display: flex; gap: 5px; align-items: center; }
+#order-instructions { margin-bottom: 10px; }
+.presenter-list li:has(.run-order-controls) { display: flex; align-items: center; gap: 6px; }
+.presenter-list li:has(.run-order-controls) > button { flex: 1; min-width: 0; }
+.presenter-list .run-order-controls button { width: auto; min-height: 32px; padding: 4px 7px; white-space: nowrap; }
+.presenter-list .run-order-controls button:disabled { opacity: .38; }
+.presenter-list .skipped-parcel > button { background: #f2eee4; }
+.presenter-list .skipped-label { font-weight: 700; }
 #legacy-submissions { border-top: 1px solid var(--line); margin-top: 18px; }
 #legacy-submissions p { margin-bottom: 10px; }
