@@ -1,7 +1,8 @@
 import { showPdf } from "./pdf-slides.js?v=fifth-city-cover";
 import { importSlidePdf } from "./slide-import.js";
 import { API_ORIGIN, STUDIO_SLOT } from "./config.js?v=parcels";
-import { createProgram } from "./program.js?v=fifth-city-cover";
+import { createProgram } from "./program.js?v=studio-recovery";
+import { checkStudioConnection, studioConnectionHelp } from "./studio-link.js?v=studio-recovery";
 import { acceptedFiles, cleanName, fileFormat, isMediaLink, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js?v=run-order";
 
 const $ = (id) => document.getElementById(id);
@@ -735,6 +736,25 @@ function presentFrom(parcel) {
   return button;
 }
 
+function studioConnectionButton(selection) {
+  const hint = $("host-hint");
+  const button = makeButton("Test Studio connection", async () => {
+    button.disabled = true;
+    setHint(hint, "Checking for Studio on this computer…");
+    let result;
+    try {
+      await checkStudioConnection();
+      result = "Studio is connected. Choose Present from parcel 4 to play the deck.";
+    } catch {
+      result = await studioConnectionHelp();
+    } finally {
+      button.disabled = false;
+    }
+    if (selection === selectionRequest) setHint(hint, result);
+  });
+  return button;
+}
+
 async function openPresenter(id, { focusDisplay = true } = {}) {
   const request = ++selectionRequest;
   selectedPresenter = id;
@@ -752,10 +772,12 @@ async function openPresenter(id, { focusDisplay = true } = {}) {
       $("host-details").textContent = `${STUDIO_SLOT.name} · ${STUDIO_SLOT.label}`;
       $("host-details").hidden = false;
       stagePlaceholder(hostStage, "Live presentation on the host’s computer");
+      setHint($("host-hint"), "Keep your project open in Studio with Link ARCH 606 Crit Desk enabled.");
     } else {
       stagePlaceholder(hostStage, "Awaiting upload");
     }
     hostActions.append(presentFrom(parcel));
+    if (parcel === STUDIO_SLOT.parcel) hostActions.append(studioConnectionButton(request));
     return;
   }
   try {
@@ -770,6 +792,7 @@ async function openPresenter(id, { focusDisplay = true } = {}) {
     fillViewer(hostStage, hostActions, $("host-hint"), sourceFor(record));
     if (record.parcel) {
       hostActions.prepend(presentFrom(record.parcel));
+      if (record.parcel === STUDIO_SLOT.parcel) hostActions.append(studioConnectionButton(request));
     }
     if (queueUnlocked) {
       const deleteButton = makeButton("Delete presentation", () => deletePresenter(record));

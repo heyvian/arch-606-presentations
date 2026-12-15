@@ -18,6 +18,29 @@ async function request(action, signal, options = {}, timeout = 8000) {
   return response;
 }
 
+export async function checkStudioConnection() {
+  try {
+    await request("", null);
+  } catch (error) {
+    // The bridge returns this response for its root path, even while idle.
+    if (error.status !== 404 || error.message !== "not found") throw error;
+  }
+}
+
+export async function studioConnectionHelp() {
+  for (const name of ["loopback-network", "local-network-access"]) {
+    try {
+      const permission = await navigator.permissions.query({ name });
+      if (permission.state === "denied") {
+        return "Browser access is blocked. Open this site’s settings, allow Local network access or Localhost access, then try again.";
+      }
+    } catch {
+      // Permission names vary across browsers and versions.
+    }
+  }
+  return "Open your saved project in Studio on this computer and turn on Link ARCH 606 Crit Desk. Allow localhost access if your browser prompts you.";
+}
+
 // The image fills its element with object-fit: contain. Use the actual image
 // rectangle so clicks reach the same control at any browser/window size.
 function imagePoint(image, event, captured) {

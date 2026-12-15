@@ -123,7 +123,11 @@ body[data-view="program"] { overflow: hidden; background: #171a19; }
 }
 .program-map-frame > canvas { pointer-events: none; }
 .program-message { max-width: 34rem; margin-inline: 1.2rem; text-align: center; font-size: clamp(1.05rem, 2.1vw, 1.6rem); text-wrap: balance; }
-.program-fallback { display: grid; justify-items: center; gap: 13px; padding: 15px; text-align: center; }
+.program-fallback { display: grid; justify-items: center; gap: 13px; max-width: 36rem; padding: 18px; text-align: center; }
+.program-fallback h2, .program-fallback p { margin: 0; }
+.program-fallback h2 { font-size: clamp(1.2rem, 2.6vw, 2rem); }
+.studio-fullscreen-help { display: none; }
+.program:fullscreen .studio-fullscreen-help { display: block; }
 
 .program-stage > iframe, .program-stage > img, .program-stage > video {
   width: 100%;

@@ -2,7 +2,7 @@ import { STUDIO_SLOT } from "./config.js?v=parcels";
 import { showPdf } from "./pdf-slides.js?v=fifth-city-cover";
 import { showProgramCover } from "./program-cover.js";
 import { startRiver } from "./river.js?v=beach-stations";
-import { startStudioLink } from "./studio-link.js?v=studio-viewport";
+import { startStudioLink, studioConnectionHelp } from "./studio-link.js?v=studio-recovery";
 
 export function createProgram({ getOrder, getProgram, getPresentation, sourceFor, fillViewer, setVisible, errorMessage }) {
   const root = document.getElementById("program");
@@ -56,6 +56,30 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
     element.textContent = text;
     if (announce) element.setAttribute("role", "status");
     stage.replaceChildren(element);
+  }
+
+  function studioWindowButton(action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button";
+    button.textContent = "Open in Studio window";
+    button.addEventListener("click", action);
+    return button;
+  }
+
+  function showStudioError(help) {
+    const panel = document.createElement("div");
+    panel.className = "program-fallback";
+    panel.setAttribute("role", "status");
+    const heading = document.createElement("h2");
+    heading.textContent = "Studio could not open the presentation";
+    const detail = document.createElement("p");
+    detail.textContent = help;
+    const fullscreen = document.createElement("p");
+    fullscreen.className = "studio-fullscreen-help";
+    fullscreen.textContent = "Press Esc to leave full screen and retry.";
+    panel.append(heading, detail, fullscreen);
+    stage.replaceChildren(panel);
   }
 
   function showCover() {
@@ -121,7 +145,9 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
       scene = "title";
       const entry = entries.get(parcel);
       showTitle(parcel, entry?.name);
-      const action = parcel === STUDIO_SLOT.parcel && mode === "host" ? "Play Studio here" : "Open presentation";
+      const studioSlot = parcel === STUDIO_SLOT.parcel && mode === "host";
+      const action = studioSlot ? "Play Studio here" : "Open presentation";
+      if (studioSlot) tools.append(studioWindowButton(() => showDeck(parcel, { studioWindow: true })));
       label(`Parcel ${parcel}`, entry ? action : nextStopLabel());
     }
   }
@@ -137,7 +163,7 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
     if (media) media.controls = document.fullscreenElement !== root;
   }
 
-  async function showDeck(parcel, { lastPage = false } = {}) {
+  async function showDeck(parcel, { lastPage = false, studioWindow = false } = {}) {
     resetStage();
     const opening = revision;
     scene = "deck";
@@ -146,7 +172,7 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
       message(STUDIO_SLOT.label);
       hint.hidden = false;
       if (mode === "host") {
-        connectStudio(opening);
+        connectStudio(opening, studioWindow);
       } else {
         hint.textContent = "Live presentation on the host’s computer.";
       }
@@ -249,33 +275,29 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
       onFinished() {
         if (revision === opening) showStop(stopIndex + 1);
       },
-      onError(error) {
+      async onError(error) {
         if (revision !== opening) return;
-        message("Studio could not open the presentation");
-        label("Parcel 4", nextStopLabel());
+        let help;
         if (!handoff && error.status === 404)
-          hint.textContent = "Poly Nation Studio 1.0.74 or later can present here. This version can open its own window.";
+          help = "This version of Studio can present in its own window. Choose Open in Studio window.";
         else if (error.message.startsWith("open the saved project"))
-          hint.textContent = "Open your project and exit any active tools in Studio, then try again.";
+          help = "Open your saved project and close any active tools in Studio, then try again.";
+        else if (error.message === "already presenting")
+          help = "Studio already has a presentation open. Return from that presentation, then try again.";
         else if (error.message.startsWith("Studio has not sent"))
-          hint.textContent = "Studio is connected, but its picture has stalled. Keep Studio open and try again.";
+          help = "Studio is connected, but the picture stalled. Try again or choose Open in Studio window.";
         else
-          hint.textContent = "Enable Link ARCH 606 Crit Desk in Studio and allow this browser to access the local network.";
-        hint.hidden = false;
+          help = await studioConnectionHelp();
+        if (revision !== opening) return;
+        showStudioError(help);
+        label("Parcel 4", nextStopLabel());
         const retry = document.createElement("button");
         retry.type = "button";
         retry.className = "button";
         retry.textContent = "Try again";
         retry.addEventListener("click", () => connectStudio(opening, handoff));
         tools.replaceChildren(retry);
-        if (!handoff) {
-          const local = document.createElement("button");
-          local.type = "button";
-          local.className = "button";
-          local.textContent = "Open in Studio window";
-          local.addEventListener("click", () => connectStudio(opening, true));
-          tools.append(local);
-        }
+        if (!handoff) tools.append(studioWindowButton(() => connectStudio(opening, true)));
       },
     });
   }
