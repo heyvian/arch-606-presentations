@@ -9,6 +9,39 @@ function loadPdfModule() {
   return pdfModule;
 }
 
+function loadDocument(libraryModule, url, options = {}) {
+  return libraryModule.getDocument({
+    url,
+    isEvalSupported: false,
+    standardFontDataUrl: new URL("standard_fonts/", library).href,
+    wasmUrl: new URL("wasm/", library).href,
+    ...options,
+  });
+}
+
+export async function firstSlideImage(url, signal) {
+  const libraryModule = await loadPdfModule();
+  signal.throwIfAborted();
+  const task = loadDocument(libraryModule, url, { disableStream: true, disableAutoFetch: true });
+  const close = () => task.destroy().catch(() => {});
+  signal.addEventListener("abort", close, { once: true });
+  try {
+    const pdf = await task.promise;
+    const page = await pdf.getPage(1);
+    signal.throwIfAborted();
+    const original = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: 1000 / Math.max(original.width, original.height) });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.ceil(viewport.width));
+    canvas.height = Math.max(1, Math.ceil(viewport.height));
+    await page.render({ canvas, viewport }).promise;
+    return canvas.toDataURL("image/jpeg", .9);
+  } finally {
+    signal.removeEventListener("abort", close);
+    if (!signal.aborted) await close();
+  }
+}
+
 function addLinks(sheet, annotations, viewport, jump) {
   for (const annotation of annotations) {
     if (annotation.subtype !== "Link" || !annotation.rect) continue;
@@ -100,12 +133,7 @@ export function showPdf(stage, url, onPage, onError, { lastPage = false } = {}) 
     try {
       const libraryModule = await loadPdfModule();
       if (closed) return;
-      documentTask = libraryModule.getDocument({
-        url,
-        isEvalSupported: false,
-        standardFontDataUrl: new URL("standard_fonts/", library).href,
-        wasmUrl: new URL("wasm/", library).href,
-      });
+      documentTask = loadDocument(libraryModule, url);
       pdf = await documentTask.promise;
       if (lastPage) pageNumber = pdf.numPages;
       if (!closed) render();

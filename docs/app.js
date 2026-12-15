@@ -1,7 +1,7 @@
-import { showPdf } from "./pdf-slides.js?v=continuous-run";
+import { showPdf } from "./pdf-slides.js?v=fifth-city-cover";
 import { importSlidePdf } from "./slide-import.js";
 import { API_ORIGIN, STUDIO_SLOT } from "./config.js?v=parcels";
-import { createProgram } from "./program.js?v=continuous-run";
+import { createProgram } from "./program.js?v=fifth-city-cover";
 import { acceptedFiles, cleanName, fileFormat, isMediaLink, linkFormat, MAX_FILE_SIZE, PARCEL_ORDER, parcelNumber, sharedLink } from "./formats.js?v=run-order";
 
 const $ = (id) => document.getElementById(id);
@@ -895,7 +895,7 @@ const program = createProgram({
     const data = await send("/api/program");
     return data.presentations;
   },
-  getPresentation: (parcel) => send(`/api/program/${parcel}`),
+  getPresentation: (parcel, signal) => send(`/api/program/${parcel}`, undefined, { signal }),
   sourceFor,
   fillViewer,
   errorMessage,

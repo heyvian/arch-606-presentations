@@ -2,7 +2,7 @@
 
 Students open the class link, choose a parcel from 1 to 14, enter their name, and upload a deck or share its link. The desk uses a PDF for slide decks, one page per slide. Rehearsal shows the actual prepared file before submission. The browser remembers both fields. A submission replaces the previous upload for that parcel, even when the name changes. The class link grants submission access. **Preview class presentation** uses the current shared uploads.
 
-On the crit laptop, open the public **Present** link. **Start presentation** starts at parcel 9. The queue also supports starting at any parcel or at the break. Use **Refresh** to fetch new uploads. **Manage uploads** unlocks deletion.
+On the crit laptop, open the public **Present** link. **Start presentation** and the class preview open on the Fifth City cover, with each available first slide cropped into its parcel on the West Village masterplan. Parcel 4 uses artwork from the Studio deck’s cover. Skipped parcels and parcels without a readable preview keep their map outlines and numbers. The queue also supports starting at any parcel or at the break. Use **Refresh** to fetch new uploads. **Manage uploads** unlocks deletion.
 
 The default running order is 9, 8, 7, 6, 5, 4, Break, 3, 2, 1, 14, 13, 12, 11, 10. Choose **Edit order** in the running order to move parcels and Break with the arrows. Choose **Skip** for an absent parcel and **Include** to restore it. The browser saves these settings.
 

@@ -1,5 +1,6 @@
 import { STUDIO_SLOT } from "./config.js?v=parcels";
-import { showPdf } from "./pdf-slides.js?v=continuous-run";
+import { showPdf } from "./pdf-slides.js?v=fifth-city-cover";
+import { showProgramCover } from "./program-cover.js";
 import { startRiver } from "./river.js?v=beach-stations";
 import { startStudioLink } from "./studio-link.js?v=studio-viewport";
 
@@ -18,8 +19,10 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
   let stops = [];
   let scene;
   let entries = new Map();
+  const thumbnails = new Map();
   let revision = 0;
   let pdf;
+  let stopCover;
   let stopRiver;
   let studio;
   let returnFocus;
@@ -28,6 +31,8 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
     revision++;
     pdf?.close();
     pdf = null;
+    stopCover?.();
+    stopCover = null;
     stopRiver?.();
     stopRiver = null;
     studio?.close();
@@ -51,6 +56,14 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
     element.textContent = text;
     if (announce) element.setAttribute("role", "status");
     stage.replaceChildren(element);
+  }
+
+  function showCover() {
+    resetStage();
+    scene = "cover";
+    stopIndex = -1;
+    label("Fifth City", "Begin", { previous: false });
+    stopCover = showProgramCover(stage, { entries, stops, thumbnails, getPresentation, sourceFor });
   }
 
   function showTitle(parcel, name) {
@@ -103,13 +116,13 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
       scene = "break";
       showBreak();
       const following = stops[index + 1];
-      label("Break", following ? `Continue to parcel ${following}` : "Finish presentation", { previous: index > 0 });
+      label("Break", following ? `Continue to parcel ${following}` : "Finish presentation");
     } else {
       scene = "title";
       const entry = entries.get(parcel);
       showTitle(parcel, entry?.name);
       const action = parcel === STUDIO_SLOT.parcel && mode === "host" ? "Play Studio here" : "Open presentation";
-      label(`Parcel ${parcel}`, entry ? action : nextStopLabel(), { previous: index > 0 });
+      label(`Parcel ${parcel}`, entry ? action : nextStopLabel());
     }
   }
 
@@ -284,6 +297,10 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
       showStop(stopIndex);
       return;
     }
+    if (stopIndex === 0) {
+      showCover();
+      return;
+    }
     const previous = stopIndex - 1;
     const parcel = stops[previous];
     if (entries.has(parcel) && (parcel !== STUDIO_SLOT.parcel || mode === "class")) {
@@ -297,6 +314,7 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
   async function start(requestedMode, firstStop, trigger = document.activeElement) {
     if (active) return;
     resetStage();
+    thumbnails.clear();
     stops = getOrder();
     active = true;
     mode = requestedMode;
@@ -313,7 +331,8 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
       if (revision !== opening) return;
       entries = new Map(list.map((entry) => [entry.parcel, entry]));
       entries.set(STUDIO_SLOT.parcel, STUDIO_SLOT);
-      showStop(Math.max(0, stops.indexOf(firstStop)));
+      if (firstStop === undefined) showCover();
+      else showStop(Math.max(0, stops.indexOf(firstStop)));
     } catch (error) {
       if (revision !== opening) return;
       message(errorMessage(error));
@@ -324,6 +343,7 @@ export function createProgram({ getOrder, getProgram, getPresentation, sourceFor
   function stop({ restoreFocus = true } = {}) {
     if (!active) return;
     resetStage();
+    thumbnails.clear();
     active = false;
     root.hidden = true;
     if (document.fullscreenElement === root) document.exitFullscreen().catch(() => {});
